@@ -69,8 +69,8 @@ On every switch Backstage also writes `backstage.json` into the world's folder
 unknown value as "not open". The file does not exist until the first switch.
 
 It is there for tooling that reads the data directory while the world is not
-running (a reverse proxy that shows a "back soon" page, for example). If you do
-never stops a switch.
+running (a reverse proxy that shows a "back soon" page, for example). Failing
+to write the file never stops a switch.
 
 Note that Foundry serves the world folder over HTTP, so the file is readable by
 anyone who can reach your server. It contains nothing beyond what is shown above.
@@ -82,8 +82,26 @@ anyone who can reach your server. It contains nothing beyond what is shown above
   back by hand in User Management.
 - Users created during Prep Mode can log in. To include them, untick it and tick it
   again.
-- Backstage edits user roles, so the person pressing the button needs to be
+- Backstage edits user roles, so the person ticking the checkbox needs to be
   allowed to do that. Gamemasters always are; Assistant Gamemasters are by default.
+
+## Translating
+
+`lang/en.json` holds everything Backstage says: three strings. The rest of what
+is on screen is Foundry's own text. The two sentences take Foundry's own words
+as placeholders, so they follow whichever core translation a table has
+installed:
+
+| Placeholder  | Foundry's key        | English        |
+| ------------ | -------------------- | -------------- |
+| `{player}`   | `USER.RolePlayer`    | Player         |
+| `{world}`    | `PACKAGE.Type.world` | World          |
+| `{question}` | `COMMON.AreYouSure`  | Are You Sure?  |
+
+A placeholder is filled in as is, in the singular. Where your language needs
+another form of the word, write the word out instead; put `{question}` wherever
+it reads naturally. To add a language, add `lang/<code>.json` and list it under
+`languages` in `module.json`.
 
 ## Development
 

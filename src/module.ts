@@ -22,8 +22,25 @@ const SETTING_STATE = "state";
 const TEXT_NAME = "BACKSTAGE.Prep";
 const TEXT_HINT = "BACKSTAGE.PrepHint";
 const TEXT_WARNING = "BACKSTAGE.PrepWarning";
-/** Foundry's own "Are You Sure?". */
-const TEXT_CONFIRM = "COMMON.AreYouSure";
+
+/**
+ * Foundry's own words, offered to the two sentences as placeholders, so that a
+ * translation can follow whatever core translation the table has installed
+ * instead of fixing its own word for "Player" or "World". A translation uses
+ * the ones that fit its grammar and writes the rest out.
+ */
+const CORE_WORDS = {
+  question: "COMMON.AreYouSure",
+  player: "USER.RolePlayer",
+  world: "PACKAGE.Type.world",
+} as const;
+
+/** One of the module's sentences, with Foundry's words filled in. Plain text. */
+function sentence(key: string): string {
+  const words: Record<string, string> = {};
+  for (const [name, coreKey] of Object.entries(CORE_WORDS)) words[name] = game.i18n.localize(coreKey);
+  return game.i18n.format(key, words);
+}
 
 /** True while a switch is running on this client, so a second click cannot overlap it. */
 let busy = false;
@@ -112,14 +129,10 @@ async function exportStateFile(state: BackstageState): Promise<void> {
   }
 }
 
-/**
- * The warning comes from this module and the closing question from Foundry.
- * Where the question goes is the translation's choice: it is a `{question}`
- * placeholder in the warning.
- */
+/** The warning ends with Foundry's own "Are You Sure?", placed by the translation as `{question}`. */
 async function confirmPrep(): Promise<boolean> {
   const paragraph = document.createElement("p");
-  paragraph.textContent = game.i18n.format(TEXT_WARNING, { question: game.i18n.localize(TEXT_CONFIRM) });
+  paragraph.textContent = sentence(TEXT_WARNING);
   const answer = await foundry.applications.api.DialogV2.confirm({
     window: { title: game.i18n.localize(TEXT_NAME) },
     content: paragraph.outerHTML,
@@ -205,7 +218,7 @@ function invitationRow(state: BackstageState): HTMLElement {
 
   const hint = document.createElement("p");
   hint.className = "hint";
-  hint.textContent = game.i18n.localize(TEXT_HINT);
+  hint.textContent = sentence(TEXT_HINT);
 
   row.append(label, fields, hint);
   return row;
@@ -220,7 +233,7 @@ function playersControl(state: BackstageState): HTMLElement {
   const label = document.createElement("label");
   label.className = CLASS_ROOT;
   // `data-tooltip-text` is shown as plain text by Foundry, never parsed as HTML.
-  label.dataset["tooltipText"] = game.i18n.localize(TEXT_HINT);
+  label.dataset["tooltipText"] = sentence(TEXT_HINT);
   label.append(checkbox(state));
   if (state === "prep") label.append(icon("fa-lock"));
   label.append(` ${game.i18n.localize(TEXT_NAME)}`);

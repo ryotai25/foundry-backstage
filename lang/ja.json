@@ -1,7 +1,7 @@
 {
   "BACKSTAGE": {
     "Prep": "準備中モード",
-    "PrepHint": "準備中モードでは、プレイヤーはこのワールドにアクセスできません。",
-    "PrepWarning": "プレイヤーはこのワールドにアクセスできなくなり、接続中のプレイヤーは切断されます。{question}"
+    "PrepHint": "準備中モードでは、{player}はこの{world}にアクセスできません。",
+    "PrepWarning": "{player}はこの{world}にアクセスできなくなり、接続中の{player}は切断されます。{question}"
   }
 }

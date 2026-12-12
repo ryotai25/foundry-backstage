@@ -87,7 +87,7 @@ function ensureFixtures(release: { generation: number; build: number }): void {
     title: "Backstage Test Stub",
     description: "An empty game system, so the Backstage test world depends on no real one.",
     version: "1.0.0",
-    compatibility: { minimum: "13", verified: "14" },
+    compatibility: { minimum: "14", verified: "14" },
   });
   writeJsonIfMissing(join(data, "worlds", WORLD, "world.json"), {
     id: WORLD,
@@ -245,6 +245,8 @@ async function toggle(page: Page, where: "invitations" | "players", expectConfir
   await until("the confirmation dialog", () =>
     page.eval(() => document.querySelector('dialog button[data-action="yes"], .dialog button[data-action="yes"]') !== null),
   );
+  const warning = await page.eval(() => document.querySelector("dialog .dialog-content, .dialog .dialog-content")?.textContent.trim() ?? "");
+  check("the confirmation has every placeholder filled", warning !== "" && !/[{}]/.test(warning) && !/[A-Z]+\.[A-Za-z]/.test(warning), warning);
   await beforeAnswer?.();
   await page.eval(() => {
     document.querySelector<HTMLButtonElement>('dialog button[data-action="yes"], .dialog button[data-action="yes"]')?.click();
@@ -330,6 +332,8 @@ async function scenario(browser: Browser): Promise<void> {
   check("state starts as open", (await moduleState(gm)) === "open");
   await until("the switch in Invitation Links", async () => (await switchInputs(gm)).length === 1);
   check("GM sees one unchecked checkbox in Invitation Links", same(await switchInputs(gm), [false]));
+  const hint = await gm.eval(() => document.querySelector('.backstage[data-host="invitations"] .hint')?.textContent ?? "");
+  check("the hint has every placeholder filled", hint !== "" && !/[{}]/.test(hint) && !hint.includes("USER.") && !hint.includes("PACKAGE."), hint);
   check(
     "the Settings sidebar is left alone",
     await gm.eval(() => document.querySelector("#sidebar .backstage, #settings .backstage") === null),
