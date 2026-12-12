@@ -172,11 +172,12 @@ function icon(name: string): HTMLElement {
   return glyph;
 }
 
-function button(label: string, iconName: string, target: BackstageState): HTMLButtonElement {
+/** A text-only button: the lock icon belongs to the state, and a second one beside it reads as a second state. */
+function button(label: string, target: BackstageState): HTMLButtonElement {
   const element = document.createElement("button");
   element.type = "button";
   element.disabled = busy;
-  element.append(icon(iconName), ` ${label}`);
+  element.textContent = label;
   element.addEventListener("click", () => void switchTo(target));
   return element;
 }
@@ -193,18 +194,7 @@ function invitationRow(state: BackstageState): HTMLElement {
 
   const fields = document.createElement("div");
   fields.className = "form-fields";
-  if (state === "prep") {
-    const unlocked = planPrep(snapshots()).lock.length;
-    if (unlocked > 0) {
-      const more = button(t("Button.LockMore"), "fa-user-lock", "prep");
-      // `data-tooltip-text` is shown as plain text by Foundry, never parsed as HTML.
-      more.dataset["tooltipText"] = t("Button.LockMoreHint");
-      fields.append(more);
-    }
-    fields.append(button(t("Button.Open"), "fa-lock-open", "open"));
-  } else {
-    fields.append(button(t("Button.Prep"), "fa-lock", "prep"));
-  }
+  fields.append(state === "prep" ? button(t("Button.Open"), "open") : button(t("Button.Prep"), "prep"));
   row.append(label, fields);
   return row;
 }
@@ -225,8 +215,7 @@ function playersControls(state: BackstageState): HTMLElement {
     badge.dataset["tooltipText"] = t("Status.Prep");
     root.append(badge);
   }
-  const toggle =
-    state === "prep" ? button(t("Button.Open"), "fa-lock-open", "open") : button(t("Button.Prep"), "fa-lock", "prep");
+  const toggle = state === "prep" ? button(t("Button.Open"), "open") : button(t("Button.Prep"), "prep");
   toggle.classList.add("backstage-switch");
   root.append(toggle);
   return root;
@@ -298,7 +287,6 @@ Hooks.once("init", () => {
 Hooks.on("renderInvitationLinks", (_app, element) => {
   attach("invitations", element);
 });
-// The Players list re-renders whenever a user's role changes; redrawing here keeps "Lock N more" current.
 Hooks.on("renderPlayers", (_app, element) => {
   attach("players", element);
   refresh();

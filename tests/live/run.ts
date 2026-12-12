@@ -400,21 +400,13 @@ async function scenario(browser: Browser): Promise<void> {
   await gm.eval(async (tag: string, role: typeof ROLE) => {
     const game = (globalThis as unknown as LiveGlobals).game;
     await game?.users.documentClass.create({ name: `${tag}late`, role: role.PLAYER });
-    await game?.users.getName(`${tag}changed`)?.update({ role: role.PLAYER });
+    await game?.users.getName(`${tag}changed`)?.update({ role: role.ASSISTANT });
   }, TAG, ROLE);
-  await until("the lock-more button", async () => (await switchButtons(gm)).length === 2);
+  await sleep(1000);
   const during = await switchButtons(gm);
-  check("a second button offers to apply prep again while someone can log in", during.length === 2, during.join(" | "));
-  await shot(gm, "4-prep-lock-more");
-  // Lock only the late user: put the hand-changed one back to what a GM would leave it as, after the press.
-  await gm.eval(async (tag: string, role: typeof ROLE) => {
-    await (globalThis as unknown as LiveGlobals).game?.users.getName(`${tag}changed`)?.update({ role: role.ASSISTANT });
-  }, TAG, ROLE);
-  await press(gm, 0, true);
-  await until("the late user to be locked", async () => (await userStates(gm))["late"]?.role === ROLE.NONE);
+  check("the switch stays a single button when users change during prep", during.length === 1, during.join(" | "));
   states = await userStates(gm);
-  check("user created during prep is locked by lock-more", same(states["late"], { role: ROLE.NONE, saved: ROLE.PLAYER }), JSON.stringify(states["late"]));
-  check("lock-more does not disturb roles saved earlier", same(states["trusted"], { role: ROLE.NONE, saved: ROLE.TRUSTED }), JSON.stringify(states["trusted"]));
+  check("roles saved earlier are undisturbed", same(states["trusted"], { role: ROLE.NONE, saved: ROLE.TRUSTED }), JSON.stringify(states["trusted"]));
 
   console.log("\nOpen (Gamemaster)");
   const buttons = await switchButtons(gm);
@@ -424,7 +416,7 @@ async function scenario(browser: Browser): Promise<void> {
   states = await userStates(gm);
   check("player is restored", same(states["player"], { role: ROLE.PLAYER, saved: null }), JSON.stringify(states["player"]));
   check("trusted player is restored", same(states["trusted"], { role: ROLE.TRUSTED, saved: null }), JSON.stringify(states["trusted"]));
-  check("late user is restored", same(states["late"], { role: ROLE.PLAYER, saved: null }), JSON.stringify(states["late"]));
+  check("user created during prep is left as created", same(states["late"], { role: ROLE.PLAYER, saved: null }), JSON.stringify(states["late"]));
   check("role changed by hand during prep is kept, flag cleared", same(states["changed"], { role: ROLE.ASSISTANT, saved: null }), JSON.stringify(states["changed"]));
   check("banned user is still banned", same(states["banned"], { role: ROLE.NONE, saved: null }), JSON.stringify(states["banned"]));
   check("state file says open", (await stateFile()) === "open", String(await stateFile()));

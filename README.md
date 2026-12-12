@@ -25,7 +25,6 @@ with the switch next to it.
 | --- | --- |
 | **Start Prep** | Every user below Assistant Gamemaster becomes unable to log in. Asks for confirmation first. |
 | **End Prep** | Everyone gets their role back and can log in again. |
-| **Apply Again** | Shown during Prep when someone can still log in (a user created, or let in by hand, since Prep started). |
 
 The Players list carries the same switch when it is expanded. Collapsed, as it
 is during play, it shows nothing while the world is open and a small "Prep"
@@ -87,7 +86,8 @@ anyone who can reach your server. It contains nothing beyond what is shown above
 - **If you disable or uninstall the module during prep, players stay locked
   out.** Open the world first. To recover without the module, set the roles
   back by hand in User Management.
-- Users created during Prep can log in until you press **Apply Again**.
+- Users created during Prep can log in. To include them, end Prep and start it
+  again.
 - Backstage edits user roles, so the person pressing the button needs to be
   allowed to do that. Gamemasters always are; Assistant Gamemasters are by default.
 
@@ -164,8 +164,6 @@ GM が準備している間、プレイヤーをワールドに入れないよ�
 
 - **準備中にする**: アシスタントGM未満の全員がログインできなくなります(確認あり)
 - **準備中を解除**: 全員の役割を元に戻し、ログインできるようにします
-- **もう一度適用**: 準備中に作ったユーザーなど、ログインできる人が
-  残っているときに出ます
 
 ### 仕組み
 

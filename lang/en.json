@@ -2,25 +2,23 @@
   "BACKSTAGE": {
     "Button": {
       "Prep": "Start Prep",
-      "Open": "End Prep",
-      "LockMore": "Apply Again",
-      "LockMoreHint": "Some users below Assistant Gamemaster can still log in. Apply Prep to them too."
+      "Open": "End Prep"
     },
     "State": {
       "open": "Players: Open",
       "prep": "Players: Prep"
     },
     "Status": {
-      "Prep": "Prep: users below Assistant Gamemaster cannot log in until Prep ends.",
+      "Prep": "Prep: Players cannot access this World.",
       "PrepShort": "Prep"
     },
     "Confirm": {
       "Title": "Start Prep",
-      "Content": "Users below Assistant Gamemaster will be unable to log in until you end Prep. Anyone connected now is returned to the Join Game Session screen. Continue?"
+      "Content": "Players will be unable to access this World. Connected Players are disconnected. Are you sure?"
     },
     "Notify": {
-      "Prep": "Prep started. Players can no longer log in.",
-      "Open": "Prep ended. Players can log in again.",
+      "Prep": "Prep started. Players cannot access this World.",
+      "Open": "Prep ended. Players can access this World again.",
       "InvalidSaved": "Some users had an unusable saved role and still have the None role. Set their User Role in User Management.",
       "Failed": "Backstage could not switch. Nothing was recorded; see the console (F12) for details."
     },
