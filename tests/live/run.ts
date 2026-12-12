@@ -13,7 +13,7 @@
  * first run together with an empty stub system, inside the data path you name.
  */
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
-import { existsSync, lstatSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
@@ -30,6 +30,9 @@ const ORIGIN = `http://localhost:${PORT}`;
 const WORLD = "backstage-test";
 const STUB_SYSTEM = "backstage-stub";
 const SHOTS = join(REPO, "tests/live/shots");
+/** Interface language for this run, and the module that translates Foundry itself into it (if any). */
+const LANGUAGE = process.env["LIVE_LANG"] ?? "en";
+const CORE_TRANSLATION = process.env["LIVE_CORE_TRANSLATION"] ?? (LANGUAGE === "ja" ? "foundryVTTja" : "");
 
 /** Every user the checks create starts with this, and is deleted afterwards. */
 const TAG = "bstest-";
@@ -138,8 +141,10 @@ async function until(what: string, probe: () => Promise<boolean>, timeoutMs = 20
 /** Fill in the join form. Returns once the form is submitted; the outcome is for the caller to check. */
 async function submitJoin(page: Page, name: string): Promise<void> {
   await page.nav(`${ORIGIN}/join`);
-  const filled = await page.eval((userName: string) => {
+  const filled = await page.eval((userName: string, language: string) => {
     const live = globalThis as unknown as LiveGlobals;
+    // The interface language is a client setting, kept in localStorage as JSON.
+    localStorage.setItem("core.language", JSON.stringify(language));
     // Record the status of the join request, so a refusal can be told from a slow login.
     const original = globalThis.fetch;
     globalThis.fetch = async (...args): Promise<Response> => {
@@ -166,7 +171,7 @@ async function submitJoin(page: Page, name: string): Promise<void> {
     }
     document.querySelector<HTMLButtonElement>("button[name=join]")?.click();
     return "ok";
-  }, name);
+  }, name, LANGUAGE);
   if (filled !== "ok") throw new Error(`Join as ${name}: ${filled}`);
 }
 
@@ -234,7 +239,7 @@ async function expandPlayers(page: Page, expanded: boolean): Promise<void> {
 }
 
 /** Click one of Backstage's buttons by position, and answer the confirmation if one appears. */
-async function press(page: Page, index: number, expectConfirm: boolean): Promise<void> {
+async function press(page: Page, index: number, expectConfirm: boolean, beforeAnswer?: () => Promise<void>): Promise<void> {
   await until("Backstage's buttons in Invitation Links", async () => (await switchButtons(page)).length > index);
   await page.eval((position: number) => {
     document.querySelectorAll<HTMLButtonElement>('.backstage[data-host="invitations"] button')[position]?.click();
@@ -243,6 +248,7 @@ async function press(page: Page, index: number, expectConfirm: boolean): Promise
   await until("the confirmation dialog", () =>
     page.eval(() => document.querySelector('dialog button[data-action="yes"], .dialog button[data-action="yes"]') !== null),
   );
+  await beforeAnswer?.();
   await page.eval(() => {
     document.querySelector<HTMLButtonElement>('dialog button[data-action="yes"], .dialog button[data-action="yes"]')?.click();
   });
@@ -281,19 +287,31 @@ async function scenario(browser: Browser): Promise<void> {
   const generation = await gm.eval(() => (globalThis as unknown as LiveGlobals).game?.release.generation ?? 0);
   const shot = async (page: Page, name: string): Promise<void> => {
     await sleep(600); // let the sidebar finish sliding
-    await page.shot(join(SHOTS, `v${generation}-${name}.png`));
+    await page.shot(join(SHOTS, `v${generation}-${LANGUAGE}-${name}.png`));
   };
 
   console.log("\nSetup");
-  const active = await gm.eval(() => (globalThis as unknown as LiveGlobals).game?.modules.get("backstage")?.active === true);
-  if (!active) {
-    await gm.eval(async () => {
-      const game = (globalThis as unknown as LiveGlobals).game;
-      const current = game?.settings.get("core", "moduleConfiguration");
-      await game?.settings.set("core", "moduleConfiguration", { ...(typeof current === "object" ? current : {}), backstage: true });
-    });
+  // Backstage on; the core translation on or off to match this run's language; nothing else.
+  const changed = await gm.eval(async (translation: string) => {
+    const game = (globalThis as unknown as LiveGlobals).game;
+    if (!game) return false;
+    const current = game.settings.get("core", "moduleConfiguration");
+    const before: Record<string, unknown> = typeof current === "object" && current !== null ? { ...current } : {};
+    const wanted: Record<string, boolean> = { backstage: true };
+    if (translation !== "" && game.modules.get(translation) !== undefined) wanted[translation] = true;
+    const same = Object.keys({ ...before, ...wanted }).every((id) => (before[id] === true) === (wanted[id] === true));
+    if (!same) await game.settings.set("core", "moduleConfiguration", wanted);
+    return !same;
+  }, CORE_TRANSLATION);
+  if (changed) {
     await gm.nav(`${ORIGIN}/game`);
-    await until("the world to reload with the module", () => isReady(gm), 40_000);
+    await until("the world to reload with its modules", () => isReady(gm), 40_000);
+  }
+  if (CORE_TRANSLATION !== "") {
+    check(
+      `core translation ${CORE_TRANSLATION} is active`,
+      await gm.eval((id: string) => (globalThis as unknown as LiveGlobals).game?.modules.get(id)?.active === true, CORE_TRANSLATION),
+    );
   }
   check(
     "module is active",
@@ -344,8 +362,9 @@ async function scenario(browser: Browser): Promise<void> {
   }, ROLE);
 
   console.log("\nStart prep (Gamemaster)");
-  await press(gm, 0, true);
+  await press(gm, 0, true, () => shot(gm, "2a-confirm"));
   await until("state to become prep", async () => (await moduleState(gm)) === "prep");
+  await shot(gm, "2b-prep-started");
   let states = await userStates(gm);
   check("player is locked, real role saved over the forged flag", same(states["player"], { role: ROLE.NONE, saved: ROLE.PLAYER }), JSON.stringify(states["player"]));
   check("trusted player is locked, role saved", same(states["trusted"], { role: ROLE.NONE, saved: ROLE.TRUSTED }), JSON.stringify(states["trusted"]));
@@ -367,7 +386,7 @@ async function scenario(browser: Browser): Promise<void> {
     path: location.pathname,
   }));
   check("server refuses the player's login with 401", refused.status === 401 && !refused.ready, JSON.stringify(refused));
-  await shot(player, "2-prep-player-refused");
+  await shot(player, "2c-prep-player-refused");
 
   await until("the state in Invitation Links", async () => {
     await switchButtons(gm);
@@ -460,6 +479,54 @@ async function cleanup(gm: Page): Promise<void> {
 }
 
 /* -------------------------------------------- */
+/*  Gallery                                     */
+/* -------------------------------------------- */
+
+/** One page with every screenshot on disk: a row per step, a column per Foundry generation and language. */
+function writeGallery(): string {
+  const files = readdirSync(SHOTS).filter((file) => file.endsWith(".png")).sort();
+  const variants = new Set<string>();
+  const steps = new Map<string, Map<string, string>>();
+  for (const file of files) {
+    const match = /^(v\d+-[a-z]+)-(.+)\.png$/.exec(file);
+    const variant = match?.[1];
+    const step = match?.[2];
+    if (variant === undefined || step === undefined) continue;
+    variants.add(variant);
+    const row = steps.get(step) ?? new Map<string, string>();
+    row.set(variant, file);
+    steps.set(step, row);
+  }
+  const columns = [...variants].sort();
+  const cell = (file: string | undefined): string =>
+    file === undefined ? "<td></td>" : `<td><a href="${file}" target="_blank"><img src="${file}" loading="lazy"></a></td>`;
+  const rows = [...steps.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([step, row]) => `<tr><th>${step}</th>${columns.map((variant) => cell(row.get(variant))).join("")}</tr>`);
+  const html = `<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Backstage screenshots</title>
+<style>
+  body { margin: 16px; background: #16161a; color: #ddd; font: 14px system-ui, sans-serif; }
+  table { border-collapse: collapse; }
+  th, td { padding: 6px; vertical-align: top; text-align: left; }
+  thead th { position: sticky; top: 0; background: #16161a; }
+  tbody th { white-space: nowrap; font-weight: normal; }
+  img { display: block; width: ${columns.length > 2 ? 620 : 900}px; border: 1px solid #444; }
+</style>
+<table>
+<thead><tr><th>step</th>${columns.map((variant) => `<th>${variant}</th>`).join("")}</tr></thead>
+<tbody>
+${rows.join("\n")}
+</tbody>
+</table>
+`;
+  const path = join(SHOTS, "index.html");
+  writeFileSync(path, html);
+  return path;
+}
+
+/* -------------------------------------------- */
 /*  Main                                        */
 /* -------------------------------------------- */
 
@@ -470,7 +537,7 @@ if (process.env["SKIP_BUILD"] !== "1") {
 }
 ensureFixtures(release);
 
-console.log(`Starting Foundry ${release.generation}.${release.build} at ${ORIGIN} (world ${WORLD})`);
+console.log(`Starting Foundry ${release.generation}.${release.build} at ${ORIGIN} (world ${WORLD}, language ${LANGUAGE})`);
 const foundryProcess = await startFoundry();
 let browser: Browser | undefined;
 try {
@@ -491,4 +558,4 @@ if (failed.length > 0) {
   process.exit(1);
 }
 console.log(`Live verification passed: ${results.length} checks on Foundry ${release.generation}.${release.build}`);
-console.log(`Screenshots: ${SHOTS}`);
+console.log(`Screenshots: ${writeGallery()}`);

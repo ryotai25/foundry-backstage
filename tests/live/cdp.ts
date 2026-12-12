@@ -58,7 +58,7 @@ export async function launchBrowser(port: number): Promise<Browser> {
       "--headless=new",
       `--remote-debugging-port=${port}`,
       `--user-data-dir=${profile}`,
-      "--window-size=1440,900",
+      "--window-size=1280,800",
       "--no-first-run",
       "--disable-gpu-sandbox",
       "about:blank",
@@ -124,7 +124,7 @@ export async function launchBrowser(port: number): Promise<Browser> {
       });
       const session = asString(attached["sessionId"], "sessionId");
       await send("Page.enable", {}, session);
-      await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 2, mobile: false }, session);
+      await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 2, mobile: false }, session);
 
       async function evaluate<Args extends readonly Json[], Result>(
         fn: (...args: Args) => Result,
