@@ -23,9 +23,9 @@ with the switch next to it.
 
 | Button | What it does |
 | --- | --- |
-| **Start prep** | Locks out every user below Assistant GM. Asks for confirmation first. |
-| **End prep** | Gives everyone their role back. |
-| **Lock N more** | Shown during prep when someone can log in again (a user created, or unlocked by hand, since prep started). |
+| **Start Prep** | Every user below Assistant Gamemaster becomes unable to log in. Asks for confirmation first. |
+| **End Prep** | Everyone gets their role back and can log in again. |
+| **Apply Again** | Shown during Prep when someone can still log in (a user created, or let in by hand, since Prep started). |
 
 The Players list carries the same switch when it is expanded. Collapsed, as it
 is during play, it shows nothing while the world is open and a small "Prep"
@@ -39,13 +39,13 @@ Foundry itself.
 Foundry refuses to let a user with the role **None** join a world. Backstage
 uses that and nothing else.
 
-**Start prep** sets the role of every Player and Trusted Player to None, and
+**Start Prep** sets the role of every Player and Trusted Player to None, and
 remembers the previous role in a flag on that user (`flags.backstage.savedRole`).
-**End prep** sets the remembered role back and removes the flag.
+**End Prep** sets the remembered role back and removes the flag.
 
 Rules it follows:
 
-- Assistant GMs and Gamemasters are never changed.
+- Assistant Gamemasters and Gamemasters are never changed.
 - Users whose role was already None are never changed, so someone you banned
   stays banned after you open the world.
 - All roles are written in one batch, and the state is only recorded after the
@@ -87,9 +87,9 @@ anyone who can reach your server. It contains nothing beyond what is shown above
 - **If you disable or uninstall the module during prep, players stay locked
   out.** Open the world first. To recover without the module, set the roles
   back by hand in User Management.
-- Users created during prep can log in until you press **Lock N more**.
+- Users created during Prep can log in until you press **Apply Again**.
 - Backstage edits user roles, so the person pressing the button needs to be
-  allowed to do that. Gamemasters always are; Assistant GMs are by default.
+  allowed to do that. Gamemasters always are; Assistant Gamemasters are by default.
 
 ## Development
 
@@ -150,7 +150,7 @@ manifest URL to install from is then
 GM が準備している間、プレイヤーをワールドに入れないようにする module です。
 ボタン 1 つで元に戻せます。
 
-締め出しは Foundry のサーバーが行います。画面に覆いをかぶせる方式でも、
+ログインを止めるのは Foundry のサーバーです。画面に覆いをかぶせる方式でも、
 プレイヤーのブラウザに自分でログアウトさせる方式でもありません。準備中は、
 プレイヤーのログインをサーバーが BAN されたユーザーと同じ扱いで断ります。
 
@@ -162,9 +162,9 @@ GM が準備している間、プレイヤーをワールドに入れないよ�
 プレイヤー一覧を展開したときにも同じ切り替えのボタンが出ます。畳んだ状態では、
 開放中は何も出ず、準備中だけ小さく「準備中」と出ます。
 
-- **準備中にする**: アシスタント GM 未満の全員を締め出します(確認あり)
-- **準備中を解除**: 全員のロールを元に戻します
-- **あと N 人を締め出す**: 準備中に作ったユーザーなど、ログインできる人が
+- **準備中にする**: アシスタントGM未満の全員がログインできなくなります(確認あり)
+- **準備中を解除**: 全員の役割を元に戻し、ログインできるようにします
+- **もう一度適用**: 準備中に作ったユーザーなど、ログインできる人が
   残っているときに出ます
 
 ### 仕組み
@@ -179,7 +179,7 @@ Foundry はロールが「なし」のユーザーをワールドに入れませ
 
 ### 注意
 
-- **準備中のまま module を無効にすると、プレイヤーは締め出されたままです。**
+- **準備中のまま module を無効にすると、プレイヤーはログインできないままです。**
   先に開放してください。module なしで戻すには、ユーザー管理でロールを手で
   設定します
 - 切り替えのたびに、状態を `Data/worlds/<ワールド ID>/backstage.json` に

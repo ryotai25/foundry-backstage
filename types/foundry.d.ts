@@ -52,7 +52,6 @@ interface FoundrySettings {
 
 interface FoundryLocalization {
   localize(stringId: string): string;
-  format(stringId: string, data: Readonly<Record<string, string | number>>): string;
 }
 
 interface FoundryGame {

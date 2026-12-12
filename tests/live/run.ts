@@ -385,13 +385,12 @@ async function scenario(browser: Browser): Promise<void> {
   }, TAG, ROLE);
   await until("the lock-more button", async () => (await switchButtons(gm)).length === 2);
   const during = await switchButtons(gm);
-  check("a second button offers to lock the 2 users who can log in again", during.length === 2 && (during[0] ?? "").includes("2"), during.join(" | "));
+  check("a second button offers to apply prep again while someone can log in", during.length === 2, during.join(" | "));
   await shot(gm, "4-prep-lock-more");
   // Lock only the late user: put the hand-changed one back to what a GM would leave it as, after the press.
   await gm.eval(async (tag: string, role: typeof ROLE) => {
     await (globalThis as unknown as LiveGlobals).game?.users.getName(`${tag}changed`)?.update({ role: role.ASSISTANT });
   }, TAG, ROLE);
-  await until("the count to drop to 1", async () => ((await switchButtons(gm))[0] ?? "").includes("1"));
   await press(gm, 0, true);
   await until("the late user to be locked", async () => (await userStates(gm))["late"]?.role === ROLE.NONE);
   states = await userStates(gm);

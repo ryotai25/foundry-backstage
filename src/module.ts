@@ -22,10 +22,6 @@ function t(key: string): string {
   return game.i18n.localize(`BACKSTAGE.${key}`);
 }
 
-function tf(key: string, data: Readonly<Record<string, string | number>>): string {
-  return game.i18n.format(`BACKSTAGE.${key}`, data);
-}
-
 function currentState(): BackstageState {
   return parseState(game.settings.get(MODULE_ID, SETTING_STATE));
 }
@@ -48,7 +44,7 @@ function snapshots(): UserSnapshot[] {
  * Foundry itself sends a connected user back to the join screen when their own
  * role changes, so there is nothing to do here for people who are logged in.
  */
-async function lock(): Promise<number> {
+async function lock(): Promise<void> {
   const plan = planPrep(snapshots());
   if (plan.lock.length > 0) {
     await game.users.documentClass.updateDocuments(
@@ -59,11 +55,10 @@ async function lock(): Promise<number> {
       })),
     );
   }
-  return plan.lock.length;
 }
 
 /** Give the remembered roles back, then drop the flags. */
-async function unlock(): Promise<number> {
+async function unlock(): Promise<void> {
   const plan = planOpen(snapshots());
   if (plan.restore.length > 0) {
     await game.users.documentClass.updateDocuments(
@@ -72,7 +67,7 @@ async function unlock(): Promise<number> {
   }
   if (plan.invalid.length > 0) {
     console.warn(`${MODULE_ID} | Ignored a saved role that is not Player or Trusted for:`, plan.invalid);
-    ui.notifications.warn(tf("Notify.InvalidSaved", { count: plan.invalid.length }));
+    ui.notifications.warn(t("Notify.InvalidSaved"));
   }
   // A role change replaces the User instance in the collection, so look each one up again.
   // A flag that fails to clear is harmless: it is stale, and the next prep overwrites it.
@@ -84,7 +79,6 @@ async function unlock(): Promise<number> {
   for (const result of cleared) {
     if (result.status === "rejected") console.warn(`${MODULE_ID} | Could not clear a saved role:`, result.reason);
   }
-  return plan.restore.length;
 }
 
 /**
@@ -115,9 +109,9 @@ async function exportStateFile(state: BackstageState): Promise<void> {
   }
 }
 
-async function confirmPrep(count: number): Promise<boolean> {
+async function confirmPrep(): Promise<boolean> {
   const paragraph = document.createElement("p");
-  paragraph.textContent = tf("Confirm.Content", { count });
+  paragraph.textContent = t("Confirm.Content");
   const answer = await foundry.applications.api.DialogV2.confirm({
     window: { title: t("Confirm.Title") },
     content: paragraph.outerHTML,
@@ -132,15 +126,14 @@ async function switchTo(target: BackstageState): Promise<void> {
   refresh();
   try {
     if (target === "prep") {
-      const pending = planPrep(snapshots()).lock.length;
-      if (!(await confirmPrep(pending))) return;
-      const count = await lock();
+      if (!(await confirmPrep())) return;
+      await lock();
       await game.settings.set(MODULE_ID, SETTING_STATE, target);
-      ui.notifications.info(tf("Notify.Prep", { count }));
+      ui.notifications.info(t("Notify.Prep"));
     } else {
-      const count = await unlock();
+      await unlock();
       await game.settings.set(MODULE_ID, SETTING_STATE, target);
-      ui.notifications.info(tf("Notify.Open", { count }));
+      ui.notifications.info(t("Notify.Open"));
     }
     await exportStateFile(target);
   } catch (error) {
@@ -203,9 +196,9 @@ function invitationRow(state: BackstageState): HTMLElement {
   if (state === "prep") {
     const unlocked = planPrep(snapshots()).lock.length;
     if (unlocked > 0) {
-      const more = button(tf("Button.LockMore", { count: unlocked }), "fa-user-lock", "prep");
+      const more = button(t("Button.LockMore"), "fa-user-lock", "prep");
       // `data-tooltip-text` is shown as plain text by Foundry, never parsed as HTML.
-      more.dataset["tooltipText"] = tf("Button.LockMoreHint", { count: unlocked });
+      more.dataset["tooltipText"] = t("Button.LockMoreHint");
       fields.append(more);
     }
     fields.append(button(t("Button.Open"), "fa-lock-open", "open"));

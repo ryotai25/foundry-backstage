@@ -1,34 +1,34 @@
 {
   "BACKSTAGE": {
     "Button": {
-      "Prep": "Start prep",
-      "Open": "End prep",
-      "LockMore": "Lock {count} more",
-      "LockMoreHint": "{count} user(s) below Assistant GM can log in. Lock them out too."
+      "Prep": "Start Prep",
+      "Open": "End Prep",
+      "LockMore": "Apply Again",
+      "LockMoreHint": "Some users below Assistant Gamemaster can still log in. Apply Prep to them too."
+    },
+    "State": {
+      "open": "Players: Open",
+      "prep": "Players: Prep"
     },
     "Status": {
-      "Prep": "Prep: players cannot log in",
+      "Prep": "Prep: users below Assistant Gamemaster cannot log in until Prep ends.",
       "PrepShort": "Prep"
     },
     "Confirm": {
-      "Title": "Start prep",
-      "Content": "{count} user(s) below Assistant GM will be unable to log in until you open the world again. Anyone connected now is sent back to the login screen. Continue?"
+      "Title": "Start Prep",
+      "Content": "Users below Assistant Gamemaster will be unable to log in until you end Prep. Anyone connected now is returned to the Join Game Session screen. Continue?"
     },
     "Notify": {
-      "Prep": "Prep started. Locked out {count} user(s).",
-      "Open": "The world is open. Restored {count} user(s).",
-      "InvalidSaved": "{count} user(s) had an unusable saved role and were left as None. Set their role by hand in User Management.",
+      "Prep": "Prep started. Players can no longer log in.",
+      "Open": "Prep ended. Players can log in again.",
+      "InvalidSaved": "Some users had an unusable saved role and still have the None role. Set their User Role in User Management.",
       "Failed": "Backstage could not switch. Nothing was recorded; see the console (F12) for details."
     },
     "Settings": {
       "Export": {
-        "Name": "Write state file",
-        "Hint": "On every switch, write the current state to backstage.json in this world's folder, so that tools reading the data directory can see it while the world is not running."
+        "Name": "Write State File",
+        "Hint": "On every switch, write the current state to backstage.json in this World's folder, so that tools reading the data directory can see it while the World is not running."
       }
-    },
-    "State": {
-      "open": "Players: open",
-      "prep": "Players: prep"
     }
   }
 }
