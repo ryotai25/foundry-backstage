@@ -18,7 +18,7 @@ it does for a banned user.
 
 Enable the module. Backstage adds no window or menu entry of its own. Assistant
 Gamemasters and Gamemasters get one more row at the bottom of the **Invitation
-Links** window (Settings sidebar → Game Access): a **Prep** checkbox.
+Links** window (Settings sidebar → Game Access): a **Prep Mode** checkbox.
 
 - Tick it, confirm, and every user below Assistant Gamemaster loses access to
   the World. Players who are connected are returned to the login screen by
@@ -26,14 +26,14 @@ Links** window (Settings sidebar → Game Access): a **Prep** checkbox.
 - Untick it and everyone gets their role back.
 
 The Players list carries the same checkbox when it is expanded. Collapsed, as it
-is during play, it shows nothing while the world is open and "Prep" during prep.
+is during play, it shows nothing while the world is open and "Prep Mode" during prep.
 
 ## How it works
 
 Foundry refuses to let a user with the role **None** join a world. Backstage
 uses that and nothing else.
 
-Ticking **Prep** sets the role of every Player and Trusted Player to None, and
+Ticking **Prep Mode** sets the role of every Player and Trusted Player to None, and
 remembers the previous role in a flag on that user (`flags.backstage.savedRole`).
 Unticking it sets the remembered role back and removes the flag.
 
@@ -80,7 +80,7 @@ anyone who can reach your server. It contains nothing beyond what is shown above
 - **If you disable or uninstall the module during prep, players stay locked
   out.** Open the world first. To recover without the module, set the roles
   back by hand in User Management.
-- Users created during Prep can log in. To include them, untick Prep and tick it
+- Users created during Prep Mode can log in. To include them, untick it and tick it
   again.
 - Backstage edits user roles, so the person pressing the button needs to be
   allowed to do that. Gamemasters always are; Assistant Gamemasters are by default.
@@ -144,21 +144,21 @@ GM が準備している間、プレイヤーをワールドに入れないよ�
 チェック 1 つで切り替えられます。
 
 ログインを止めるのは Foundry のサーバーです。画面に覆いをかぶせる方式でも、
-プレイヤーのブラウザに自分でログアウトさせる方式でもありません。準備中は、
+プレイヤーのブラウザに自分でログアウトさせる方式でもありません。準備中モードでは、
 プレイヤーのログインをサーバーが BAN されたユーザーと同じ扱いで断ります。
 
 ### 使い方
 
 独自の窓やメニューは足しません。module を有効にすると、アシスタント GM と
 ゲームマスターには、招待リンクの窓(設定サイドバー → アクセス)のいちばん下に
-1 行増え、「準備中」のチェックボックスが出ます。
+1 行増え、「準備中モード」のチェックボックスが出ます。
 
 - チェックを入れて確認に答えると、アシスタントGM未満の全員がこのワールドに
   アクセスできなくなります
 - チェックを外すと、全員の役割が元に戻ります
 
 プレイヤー一覧を展開したときにも同じチェックボックスが出ます。畳んだ状態では、
-開放中は何も出ず、準備中だけ「準備中」と出ます。
+開放中は何も出ず、準備中モードの間だけ「準備中モード」と出ます。
 
 ### 仕組み
 
@@ -168,11 +168,11 @@ Foundry はロールが「なし」のユーザーをワールドに入れませ
 
 - アシスタント GM とゲームマスターは変更しません
 - もともと「なし」だったユーザーは変更しません(開放しても BAN のままです)
-- 準備中に手でロールを変えたユーザーは、その変更を優先します
+- 準備中モードの間に手でロールを変えたユーザーは、その変更を優先します
 
 ### 注意
 
-- **準備中のまま module を無効にすると、プレイヤーはログインできないままです。**
+- **準備中モードのまま module を無効にすると、プレイヤーはログインできないままです。**
   先に開放してください。module なしで戻すには、ユーザー管理でロールを手で
   設定します
 - 切り替えのたびに、状態を `Data/worlds/<ワールド ID>/backstage.json` に

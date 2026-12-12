@@ -1,7 +1,7 @@
 {
   "BACKSTAGE": {
-    "Prep": "Prep",
-    "PrepHint": "While in Prep, Players cannot access this World.",
+    "Prep": "Prep Mode",
+    "PrepHint": "While in Prep Mode, Players cannot access this World.",
     "PrepWarning": "Players will be unable to access this World, and connected Players will be disconnected. {question}"
   }
 }
