@@ -145,7 +145,11 @@ async function confirmPrep(): Promise<boolean> {
 }
 
 async function switchTo(target: BackstageState): Promise<void> {
-  if (busy || !maySwitch() || target === currentState()) return;
+  if (busy || !maySwitch() || target === currentState()) {
+    // Put back a checkbox that was clicked to no effect, or remove it if the permission is gone.
+    refresh();
+    return;
+  }
   busy = true;
   refresh();
   try {

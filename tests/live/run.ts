@@ -261,6 +261,56 @@ async function stateFile(): Promise<unknown> {
   return (await response.json() as { state?: unknown }).state;
 }
 
+/** The state file as it lies on disk, which is how a tool reads it while the world is not running. */
+function stateFileOnDisk(): Record<string, unknown> {
+  const parsed: unknown = JSON.parse(readFileSync(join(DATA_PATH, "Data/worlds", WORLD, "backstage.json"), "utf8"));
+  return typeof parsed === "object" && parsed !== null ? { ...parsed } : {};
+}
+
+/** Click a Backstage checkbox and nothing more. False if there is none to click. */
+function clickCheckbox(page: Page, where: "invitations" | "players"): Promise<boolean> {
+  return page.eval((host: string) => {
+    const input = document.querySelector<HTMLInputElement>(`.backstage[data-host="${host}"] input[type=checkbox]`);
+    input?.click();
+    return input !== null;
+  }, where);
+}
+
+const dialogOpen = (page: Page): Promise<boolean> =>
+  page.eval(() => document.querySelector('dialog button[data-action="yes"], .dialog button[data-action="yes"]') !== null);
+
+function answer(page: Page, action: "yes" | "no"): Promise<void> {
+  return page.eval((name: string) => {
+    document.querySelector<HTMLButtonElement>(`dialog button[data-action="${name}"], .dialog button[data-action="${name}"]`)?.click();
+  }, action);
+}
+
+/** Try to log in and report the server's answer to the join request. */
+async function tryJoin(page: Page, name: string): Promise<{ status: number; ready: boolean }> {
+  await submitJoin(page, name);
+  await sleep(3000);
+  return page.eval(() => ({
+    status: (globalThis as unknown as LiveGlobals).backstageJoinStatus ?? 0,
+    ready: (globalThis as unknown as LiveGlobals).game?.ready === true,
+  }));
+}
+
+async function reload(page: Page): Promise<void> {
+  await page.nav(`${ORIGIN}/game`);
+  await until("the world to reload", () => isReady(page), 40_000);
+}
+
+function setPermissions(gm: Page, json: string): Promise<void> {
+  return gm.eval(async (value: string) => {
+    await (globalThis as unknown as LiveGlobals).game?.settings.set("core", "permissions", JSON.parse(value) as unknown);
+  }, json);
+}
+
+/** The permission configuration in force, with settings changes reserved for Gamemasters. */
+function permissionsWithoutSettings(gm: Page): Promise<string> {
+  return gm.eval((role: typeof ROLE) => JSON.stringify({ ...(globalThis as unknown as LiveGlobals).game?.permissions, SETTINGS_MODIFY: [role.GAMEMASTER] }), ROLE);
+}
+
 /* -------------------------------------------- */
 /*  Checks                                      */
 /* -------------------------------------------- */
@@ -313,6 +363,13 @@ async function scenario(browser: Browser): Promise<void> {
       `core translation ${CORE_TRANSLATION} is active`,
       await gm.eval((id: string) => (globalThis as unknown as LiveGlobals).game?.modules.get(id)?.active === true, CORE_TRANSLATION),
     );
+  }
+  if (CORE_TRANSLATION === "" && LANGUAGE !== "en") {
+    const state = await gm.eval(() => {
+      const game = (globalThis as unknown as LiveGlobals).game;
+      return JSON.stringify({ configuration: game?.settings.get("core", "moduleConfiguration"), ja: game?.modules.get("foundryVTTja")?.active });
+    });
+    check("the core translation module is switched off (Foundry still loads it if it is the server's default language)", !state.includes('"ja":true'), state);
   }
   check(
     "module is active",
@@ -375,6 +432,14 @@ async function scenario(browser: Browser): Promise<void> {
   check("gamemaster is untouched", same(states["Gamemaster"], { role: ROLE.GAMEMASTER, saved: null }), JSON.stringify(states["Gamemaster"]));
   check("banned user is untouched", same(states["banned"], { role: ROLE.NONE, saved: null }), JSON.stringify(states["banned"]));
   check("state file says prep", (await stateFile()) === "prep", String(await stateFile()));
+  const onDisk = stateFileOnDisk();
+  check(
+    "the state file on disk has the documented shape",
+    onDisk["schema"] === 1 && onDisk["module"] === "backstage" && onDisk["world"] === WORLD && onDisk["state"] === "prep"
+      && typeof onDisk["changedAt"] === "string" && new Date(onDisk["changedAt"]).toISOString() === onDisk["changedAt"]
+      && Object.keys(onDisk).length === 5,
+    JSON.stringify(onDisk),
+  );
 
   const kickedMs = await until("the connected player to be sent to the join screen", () =>
     player.eval(() => location.pathname.endsWith("/join")),
@@ -456,10 +521,7 @@ async function scenario(browser: Browser): Promise<void> {
   // Switching writes world settings. Without that permission the roles would change and the state could not be recorded.
   const original = await gm.eval(() => JSON.stringify((globalThis as unknown as LiveGlobals).game?.settings.get("core", "permissions") ?? {}));
   try {
-    await gm.eval(async (role: typeof ROLE) => {
-      const game = (globalThis as unknown as LiveGlobals).game;
-      if (game) await game.settings.set("core", "permissions", { ...game.permissions, SETTINGS_MODIFY: [role.GAMEMASTER] });
-    }, ROLE);
+    await setPermissions(gm, await permissionsWithoutSettings(gm));
     await assistant.nav(`${ORIGIN}/game`);
     await until("the assistant GM's world to reload", () => isReady(assistant), 40_000);
     await expandPlayers(assistant, true);
@@ -468,9 +530,153 @@ async function scenario(browser: Browser): Promise<void> {
     check("the Gamemaster still has it", same(await switchInputs(gm), [false]));
     check("nothing was switched", (await moduleState(gm)) === "open" && (await userStates(gm))["player"]?.role === ROLE.PLAYER);
   } finally {
-    await gm.eval(async (value: string) => {
-      await (globalThis as unknown as LiveGlobals).game?.settings.set("core", "permissions", JSON.parse(value) as unknown);
-    }, original);
+    await setPermissions(gm, original);
+  }
+
+  console.log("\nDeclining the confirmation");
+  await until("the checkbox", async () => same(await switchInputs(gm), [false]));
+  await clickCheckbox(gm, "invitations");
+  await until("the confirmation dialog", () => dialogOpen(gm));
+  await answer(gm, "no");
+  await until("the dialog to close", async () => !(await dialogOpen(gm)));
+  await sleep(500);
+  states = await userStates(gm);
+  check(
+    "declining changes nothing and unticks the checkbox",
+    (await moduleState(gm)) === "open" && same(await switchInputs(gm), [false]) && states["player"]?.role === ROLE.PLAYER && states["player"].saved === null,
+    JSON.stringify(states["player"]),
+  );
+
+  console.log("\nPermission taken away while the checkbox is on screen");
+  await reload(assistant);
+  await until("the assistant GM's checkbox", async () => same(await switchInputs(assistant), [false]));
+  try {
+    await setPermissions(gm, await permissionsWithoutSettings(gm));
+    await sleep(1000);
+    const stillShown = await clickCheckbox(assistant, "invitations");
+    await sleep(2000);
+    states = await userStates(gm);
+    check(
+      "a click then does nothing but take the checkbox away: no dialog, no switch",
+      !(await dialogOpen(assistant)) && (await moduleState(gm)) === "open" && states["player"]?.role === ROLE.PLAYER && same(await switchInputs(assistant), []),
+      `checkbox was ${stillShown ? "still on screen" : "already gone"}; after the click: ${JSON.stringify(await switchInputs(assistant))}`,
+    );
+  } finally {
+    await setPermissions(gm, original);
+  }
+
+  console.log("\nA prep that changed the roles and then failed to record the state");
+  await gm.eval(async (tag: string, role: typeof ROLE) => {
+    const game = (globalThis as unknown as LiveGlobals).game;
+    const user = game?.users.getName(`${tag}player`);
+    if (!game || !user) return;
+    await game.settings.set("backstage", "savedRoles", { [user.id]: role.PLAYER });
+    await user.update({ role: role.NONE });
+  }, TAG, ROLE);
+  check("(set up) player is locked, on record, and the state still says open", (await moduleState(gm)) === "open" && same((await userStates(gm))["player"], { role: ROLE.NONE, saved: ROLE.PLAYER }));
+  await toggle(gm, "invitations", true);
+  await until("state to become prep", async () => (await moduleState(gm)) === "prep");
+  states = await userStates(gm);
+  check("a second attempt completes and keeps the earlier record", same(states["player"], { role: ROLE.NONE, saved: ROLE.PLAYER }) && same(states["trusted"], { role: ROLE.NONE, saved: ROLE.TRUSTED }), JSON.stringify(states));
+  await toggle(gm, "invitations", false);
+  await until("state to become open", async () => (await moduleState(gm)) === "open");
+  await until("the record to clear", async () => Object.values(await userStates(gm)).every((state) => state.saved === null));
+  check("and ending it gives the role back", (await userStates(gm))["player"]?.role === ROLE.PLAYER);
+
+  console.log("\nTwo GMs at the same moment");
+  await reload(assistant);
+  await until("both checkboxes", async () => same(await switchInputs(gm), [false]) && same(await switchInputs(assistant), [false]));
+  await Promise.all([clickCheckbox(gm, "invitations"), clickCheckbox(assistant, "invitations")]);
+  await until("both confirmation dialogs", async () => (await dialogOpen(gm)) && (await dialogOpen(assistant)));
+  await Promise.all([answer(gm, "yes"), answer(assistant, "yes")]);
+  await until("state to become prep", async () => (await moduleState(gm)) === "prep");
+  await sleep(2500);
+  states = await userStates(gm);
+  const locked = (["player", "trusted", "changed", "late"] as const).map((name) => states[name]);
+  check(
+    "both starting prep at once: everyone locked, every role on record",
+    (await moduleState(assistant)) === "prep" && same(locked, [
+      { role: ROLE.NONE, saved: ROLE.PLAYER },
+      { role: ROLE.NONE, saved: ROLE.TRUSTED },
+      { role: ROLE.NONE, saved: ROLE.TRUSTED },
+      { role: ROLE.NONE, saved: ROLE.PLAYER },
+    ]),
+    JSON.stringify(locked),
+  );
+  await until("both checkboxes checked", async () => same(await switchInputs(gm), [true]) && same(await switchInputs(assistant), [true]));
+  await Promise.all([clickCheckbox(gm, "invitations"), clickCheckbox(assistant, "invitations")]);
+  await until("state to become open", async () => (await moduleState(gm)) === "open");
+  await sleep(2500);
+  states = await userStates(gm);
+  const unlocked = (["player", "trusted", "changed", "late"] as const).map((name) => states[name]);
+  check(
+    "both ending prep at once: everyone restored, record empty",
+    (await moduleState(assistant)) === "open" && same(unlocked, [
+      { role: ROLE.PLAYER, saved: null },
+      { role: ROLE.TRUSTED, saved: null },
+      { role: ROLE.TRUSTED, saved: null },
+      { role: ROLE.PLAYER, saved: null },
+    ]),
+    JSON.stringify(unlocked),
+  );
+
+  console.log("\nModule disabled during prep");
+  await toggle(gm, "invitations", true);
+  await until("state to become prep", async () => (await moduleState(gm)) === "prep");
+  const setActive = (active: boolean): Promise<void> =>
+    gm.eval(async (on: boolean) => {
+      const game = (globalThis as unknown as LiveGlobals).game;
+      if (!game) return;
+      const current = game.settings.get("core", "moduleConfiguration");
+      await game.settings.set("core", "moduleConfiguration", { ...(typeof current === "object" ? current : {}), backstage: on });
+    }, active);
+  await setActive(false);
+  await reload(gm);
+  check(
+    "with the module off, its controls are gone",
+    await gm.eval(() => (globalThis as unknown as LiveGlobals).game?.modules.get("backstage")?.active !== true && document.querySelector(".backstage") === null),
+  );
+  const whileOff = await tryJoin(player, `${TAG}player`);
+  check("and players stay locked out (as the README warns)", whileOff.status === 401 && !whileOff.ready, JSON.stringify(whileOff));
+  await setActive(true);
+  await reload(gm);
+  await until("the checked checkbox to come back", async () => same(await switchInputs(gm), [true]));
+  await toggle(gm, "invitations", false);
+  await until("state to become open", async () => (await moduleState(gm)) === "open");
+  await until("the record to clear", async () => Object.values(await userStates(gm)).every((state) => state.saved === null));
+  states = await userStates(gm);
+  check("turning it back on and ending prep restores everyone", states["player"]?.role === ROLE.PLAYER && states["trusted"]?.role === ROLE.TRUSTED, JSON.stringify(states));
+
+  // Left in prep on purpose: the server is restarted next.
+  await toggle(gm, "invitations", true);
+  await until("state to become prep", async () => (await moduleState(gm)) === "prep");
+  await until("the state file to say prep", async () => (await stateFile()) === "prep");
+}
+
+/** What a hosted table does every day: the server stops during prep and comes back later. */
+async function afterRestart(browser: Browser): Promise<void> {
+  console.log("\nAfter a server restart during prep");
+  const player = await browser.newPage();
+  const refused = await tryJoin(player, `${TAG}player`);
+  check("the player is still refused with 401", refused.status === 401 && !refused.ready, JSON.stringify(refused));
+
+  const gm = await browser.newPage();
+  await join_(gm, "Gamemaster");
+  await until("the checked checkbox", async () => same(await switchInputs(gm), [true]));
+  let states = await userStates(gm);
+  check("the state and the record survived", (await moduleState(gm)) === "prep" && same(states["player"], { role: ROLE.NONE, saved: ROLE.PLAYER }), JSON.stringify(states["player"]));
+
+  await toggle(gm, "invitations", false);
+  await until("state to become open", async () => (await moduleState(gm)) === "open");
+  await until("the record to clear", async () => Object.values(await userStates(gm)).every((state) => state.saved === null));
+  states = await userStates(gm);
+  check("ending prep restores everyone", states["player"]?.role === ROLE.PLAYER && states["trusted"]?.role === ROLE.TRUSTED, JSON.stringify(states));
+  await until("the state file to say open", async () => (await stateFile()) === "open");
+  check("the state file on disk says open", stateFileOnDisk()["state"] === "open");
+  try {
+    check("the player can join again", true, `${await join_(player, `${TAG}player`)} ms`);
+  } catch (error) {
+    check("the player can join again", false, error instanceof Error ? error.message : String(error));
   }
 
   await cleanup(gm);
@@ -483,7 +689,10 @@ async function cleanup(gm: Page): Promise<void> {
     if (!game) return;
     const ids = game.users.contents.filter((user) => user.name.startsWith(tag)).map((user) => user.id);
     if (ids.length > 0) await game.users.documentClass.deleteDocuments(ids);
-    if (game.modules.get("backstage")?.active === true) await game.settings.set("backstage", "state", "open");
+    if (game.modules.get("backstage")?.active === true) {
+      await game.settings.set("backstage", "savedRoles", {});
+      await game.settings.set("backstage", "state", "open");
+    }
   }, TAG);
 }
 
@@ -547,11 +756,22 @@ if (process.env["SKIP_BUILD"] !== "1") {
 ensureFixtures(release);
 
 console.log(`Starting Foundry ${release.generation}.${release.build} at ${ORIGIN} (world ${WORLD}, language ${LANGUAGE})`);
-const foundryProcess = await startFoundry();
+let foundryProcess = await startFoundry();
 let browser: Browser | undefined;
 try {
   browser = await launchBrowser(CDP_PORT);
   await scenario(browser);
+
+  await browser.close();
+  browser = undefined;
+  const stopped = new Promise((done) => foundryProcess.once("exit", done));
+  foundryProcess.kill();
+  await stopped;
+  console.log("\nServer stopped during prep");
+  check("the state file on disk says prep while nothing is running", stateFileOnDisk()["state"] === "prep", JSON.stringify(stateFileOnDisk()));
+  foundryProcess = await startFoundry();
+  browser = await launchBrowser(CDP_PORT);
+  await afterRestart(browser);
 } catch (error) {
   check("the run completed", false, error instanceof Error ? error.message : String(error));
 } finally {
