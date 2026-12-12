@@ -4,159 +4,125 @@ import { describe, it } from "node:test";
 import {
   USER_ROLES,
   buildStateFile,
+  parseSavedRoles,
   parseState,
   planOpen,
   planPrep,
+  type SavedRoles,
   type UserSnapshot,
 } from "../../src/core.ts";
 
 const { NONE, PLAYER, TRUSTED, ASSISTANT, GAMEMASTER } = USER_ROLES;
 
-function user(id: string, role: number, savedRole?: unknown): UserSnapshot {
-  return { id, role, savedRole };
+interface Table {
+  readonly users: readonly UserSnapshot[];
+  readonly saved: SavedRoles;
+}
+
+function user(id: string, role: number): UserSnapshot {
+  return { id, role };
 }
 
 /** Apply both plans the way the Foundry layer does, so round trips can be tested. */
-function applyPrep(users: readonly UserSnapshot[]): UserSnapshot[] {
-  const plan = new Map(planPrep(users).lock.map((entry) => [entry.id, entry.savedRole]));
-  return users.map((u) => {
-    const savedRole = plan.get(u.id);
-    return savedRole === undefined ? u : user(u.id, NONE, savedRole);
-  });
+function applyPrep(table: Table): Table {
+  const plan = planPrep(table.users, table.saved);
+  return { users: table.users.map((u) => (plan.lock.includes(u.id) ? user(u.id, NONE) : u)), saved: plan.saved };
 }
 
-function applyOpen(users: readonly UserSnapshot[]): UserSnapshot[] {
-  const plan = planOpen(users);
-  const roles = new Map(plan.restore.map((entry) => [entry.id, entry.role]));
-  const cleared = new Set(plan.clearFlag);
-  return users.map((u) => user(u.id, roles.get(u.id) ?? u.role, cleared.has(u.id) ? undefined : u.savedRole));
+function applyOpen(table: Table): Table {
+  const roles = new Map(planOpen(table.users, table.saved).restore.map((entry) => [entry.id, entry.role]));
+  return { users: table.users.map((u) => user(u.id, roles.get(u.id) ?? u.role)), saved: {} };
 }
+
+const everyone: readonly UserSnapshot[] = [
+  user("gm", GAMEMASTER),
+  user("assistant", ASSISTANT),
+  user("trusted", TRUSTED),
+  user("player", PLAYER),
+  user("banned", NONE),
+];
 
 describe("planPrep", () => {
-  it("locks players and trusted players, remembering their roles", () => {
-    const plan = planPrep([user("p", PLAYER), user("t", TRUSTED)]);
-    assert.deepEqual(plan.lock, [
-      { id: "p", savedRole: PLAYER },
-      { id: "t", savedRole: TRUSTED },
-    ]);
+  it("locks players and trusted players and remembers their roles", () => {
+    const plan = planPrep(everyone, {});
+    assert.deepEqual(plan.lock, ["trusted", "player"]);
+    assert.deepEqual(plan.saved, { trusted: TRUSTED, player: PLAYER });
   });
 
-  it("never touches Assistant GMs or Gamemasters", () => {
-    const plan = planPrep([user("a", ASSISTANT), user("g", GAMEMASTER)]);
-    assert.deepEqual(plan.lock, []);
+  it("leaves Assistant GMs, Gamemasters and banned users alone", () => {
+    const plan = planPrep([user("gm", GAMEMASTER), user("assistant", ASSISTANT), user("banned", NONE)], {});
+    assert.deepEqual(plan, { lock: [], saved: {} });
   });
 
-  it("never touches users who were already NONE", () => {
-    const plan = planPrep([user("banned", NONE)]);
-    assert.deepEqual(plan.lock, []);
+  it("keeps an earlier entry for a user who is still locked", () => {
+    // An earlier prep changed the roles and then failed to record the state.
+    const plan = planPrep([user("player", NONE), user("late", PLAYER)], { player: TRUSTED });
+    assert.deepEqual(plan.lock, ["late"]);
+    assert.deepEqual(plan.saved, { player: TRUSTED, late: PLAYER });
   });
 
-  it("does not replace a remembered role when run twice", () => {
-    const once = applyPrep([user("p", PLAYER), user("t", TRUSTED), user("g", GAMEMASTER)]);
-    assert.deepEqual(planPrep(once).lock, []);
-    assert.deepEqual(applyPrep(once), once);
-  });
-
-  it("locks a user created during prep when run again, leaving the others alone", () => {
-    const once = applyPrep([user("p", TRUSTED)]);
-    const plan = planPrep([...once, user("new", PLAYER)]);
-    assert.deepEqual(plan.lock, [{ id: "new", savedRole: PLAYER }]);
-  });
-
-  it("overwrites a stale flag on a user who can currently log in", () => {
-    const plan = planPrep([user("p", PLAYER, TRUSTED), user("forged", PLAYER, GAMEMASTER)]);
-    assert.deepEqual(plan.lock, [
-      { id: "p", savedRole: PLAYER },
-      { id: "forged", savedRole: PLAYER },
-    ]);
-  });
-
-  it("ignores role values it does not know", () => {
-    assert.deepEqual(planPrep([user("x", 7), user("y", -1), user("z", 1.5)]).lock, []);
+  it("drops an earlier entry for a user who can log in, and for one who is gone", () => {
+    const plan = planPrep([user("player", PLAYER), user("assistant", ASSISTANT)], { player: TRUSTED, assistant: PLAYER, gone: PLAYER });
+    assert.deepEqual(plan.saved, { player: PLAYER });
   });
 });
 
 describe("planOpen", () => {
-  it("restores remembered roles and clears the flags", () => {
-    const plan = planOpen([user("p", NONE, PLAYER), user("t", NONE, TRUSTED)]);
+  it("restores the users on record who are still locked", () => {
+    const plan = planOpen([user("trusted", NONE), user("player", NONE)], { trusted: TRUSTED, player: PLAYER });
     assert.deepEqual(plan.restore, [
-      { id: "p", role: PLAYER },
-      { id: "t", role: TRUSTED },
+      { id: "trusted", role: TRUSTED },
+      { id: "player", role: PLAYER },
     ]);
-    assert.deepEqual(plan.clearFlag, ["p", "t"]);
-    assert.deepEqual(plan.invalid, []);
   });
 
-  it("skips users without a flag, including those created during prep", () => {
-    const plan = planOpen([user("new", PLAYER), user("banned", NONE), user("g", GAMEMASTER)]);
-    assert.deepEqual(plan, { restore: [], clearFlag: [], invalid: [] });
+  it("skips users who are not on record", () => {
+    assert.deepEqual(planOpen([user("banned", NONE), user("late", PLAYER)], {}).restore, []);
   });
 
-  it("leaves a role the GM changed during prep and only clears the flag", () => {
-    const plan = planOpen([user("promoted", ASSISTANT, PLAYER), user("unlocked", TRUSTED, PLAYER)]);
-    assert.deepEqual(plan.restore, []);
-    assert.deepEqual(plan.clearFlag, ["promoted", "unlocked"]);
-  });
-
-  it("never applies a flag that is not a restorable role", () => {
-    const plan = planOpen([
-      user("gm", NONE, GAMEMASTER),
-      user("asst", NONE, ASSISTANT),
-      user("none", NONE, NONE),
-      user("text", NONE, "2"),
-      user("obj", NONE, { role: 2 }),
-    ]);
-    assert.deepEqual(plan.restore, []);
-    assert.deepEqual(plan.invalid, ["gm", "asst", "none", "text", "obj"]);
-    assert.deepEqual(plan.clearFlag, ["gm", "asst", "none", "text", "obj"]);
-  });
-
-  it("treats a null flag as absent", () => {
-    assert.deepEqual(planOpen([user("p", NONE, null)]).clearFlag, []);
+  it("leaves a role alone that a GM changed during prep", () => {
+    assert.deepEqual(planOpen([user("promoted", ASSISTANT), user("unlocked", PLAYER)], { promoted: PLAYER, unlocked: TRUSTED }).restore, []);
   });
 });
 
-describe("prep then open", () => {
-  it("returns every user to where they started", () => {
-    const start = [
-      user("g", GAMEMASTER),
-      user("a", ASSISTANT),
-      user("t", TRUSTED),
-      user("p", PLAYER),
-      user("banned", NONE),
-    ];
-    assert.deepEqual(applyOpen(applyPrep(start)), start);
+describe("round trip", () => {
+  it("prep then open gives everyone their role back", () => {
+    const table = applyOpen(applyPrep({ users: everyone, saved: {} }));
+    assert.deepEqual(table, { users: everyone, saved: {} });
   });
 
-  it("survives prep twice, a new user, and a manual change in between", () => {
-    const start = [user("g", GAMEMASTER), user("t", TRUSTED), user("p", PLAYER)];
-    const prepped = applyPrep(start);
-    const during = [
-      ...prepped.map((u) => (u.id === "p" ? user("p", ASSISTANT, u.savedRole) : u)),
-      user("new", PLAYER),
-    ];
-    const end = applyOpen(applyPrep(during));
-    assert.deepEqual(end, [
-      user("g", GAMEMASTER),
-      user("t", TRUSTED),
-      user("p", ASSISTANT),
-      user("new", PLAYER),
-    ]);
+  it("a user banned by hand stays banned through any number of rounds", () => {
+    let table: Table = { users: everyone, saved: {} };
+    for (let round = 0; round < 3; round++) table = applyOpen(applyPrep(table));
+    assert.equal(table.users.find((u) => u.id === "banned")?.role, NONE);
+  });
+
+  it("a second prep after a half-finished one loses nothing", () => {
+    const table = applyOpen(applyPrep(applyPrep({ users: everyone, saved: {} })));
+    assert.deepEqual(table.users, everyone);
+  });
+});
+
+describe("parseSavedRoles", () => {
+  it("keeps Player and Trusted Player entries only", () => {
+    const stored = { a: PLAYER, b: TRUSTED, c: ASSISTANT, d: GAMEMASTER, e: NONE, f: "1", g: null };
+    assert.deepEqual(parseSavedRoles(stored), { a: PLAYER, b: TRUSTED });
+  });
+
+  it("reads anything that is not an object as empty", () => {
+    for (const value of [undefined, null, "", 1, true]) assert.deepEqual(parseSavedRoles(value), {});
   });
 });
 
 describe("state", () => {
-  it("parses known states and falls back to open", () => {
+  it("reads known states and falls back to open", () => {
     assert.equal(parseState("prep"), "prep");
     assert.equal(parseState("open"), "open");
-    assert.equal(parseState("closed"), "open");
-    assert.equal(parseState(undefined), "open");
-    assert.equal(parseState(true), "open");
+    for (const value of ["closed", "", undefined, null, 1, true]) assert.equal(parseState(value), "open");
   });
 
   it("builds the state file", () => {
-    const file = buildStateFile("my-world", "prep", new Date("2026-12-13T01:02:03.000Z"));
-    assert.deepEqual(file, {
+    assert.deepEqual(buildStateFile("my-world", "prep", new Date("2026-12-13T01:02:03Z")), {
       schema: 1,
       module: "backstage",
       world: "my-world",

@@ -188,14 +188,16 @@ interface UserState {
   readonly saved: unknown;
 }
 
-/** Roles and saved-role flags of the test users, by name without the tag. */
+/** Roles of the test users and what Backstage has on record for them, by name without the tag. */
 function userStates(page: Page): Promise<Record<string, UserState>> {
   return page.eval((tag: string) => {
     const live = globalThis as unknown as LiveGlobals;
     const states: Record<string, { role: number; saved: unknown }> = {};
+    const stored = live.game?.settings.get("backstage", "savedRoles");
+    const record: Record<string, unknown> = typeof stored === "object" && stored !== null ? { ...stored } : {};
     for (const user of live.game?.users.contents ?? []) {
       if (!user.name.startsWith(tag) && user.name !== "Gamemaster") continue;
-      states[user.name.replace(tag, "")] = { role: user.role, saved: user.flags["backstage"]?.["savedRole"] ?? null };
+      states[user.name.replace(tag, "")] = { role: user.role, saved: record[user.id] ?? null };
     }
     return states;
   }, TAG);
@@ -325,7 +327,8 @@ async function scenario(browser: Browser): Promise<void> {
     await users?.create({ name: `${tag}trusted`, role: role.TRUSTED });
     await users?.create({ name: `${tag}changed`, role: role.TRUSTED });
     await users?.create({ name: `${tag}assistant`, role: role.ASSISTANT });
-    await users?.create({ name: `${tag}banned`, role: role.NONE });
+    // As if this user had written a role onto their own record before being banned.
+    await users?.create({ name: `${tag}banned`, role: role.NONE, flags: { backstage: { savedRole: role.TRUSTED } } });
   }, TAG, ROLE);
 
   console.log("\nOpen");
@@ -366,7 +369,7 @@ async function scenario(browser: Browser): Promise<void> {
   await toggle(gm, "invitations", true, () => shot(gm, "2a-confirm"));
   await until("state to become prep", async () => (await moduleState(gm)) === "prep");
   let states = await userStates(gm);
-  check("player is locked, real role saved over the forged flag", same(states["player"], { role: ROLE.NONE, saved: ROLE.PLAYER }), JSON.stringify(states["player"]));
+  check("player is locked, real role on record whatever the forged flag says", same(states["player"], { role: ROLE.NONE, saved: ROLE.PLAYER }), JSON.stringify(states["player"]));
   check("trusted player is locked, role saved", same(states["trusted"], { role: ROLE.NONE, saved: ROLE.TRUSTED }), JSON.stringify(states["trusted"]));
   check("assistant GM is untouched", same(states["assistant"], { role: ROLE.ASSISTANT, saved: null }), JSON.stringify(states["assistant"]));
   check("gamemaster is untouched", same(states["Gamemaster"], { role: ROLE.GAMEMASTER, saved: null }), JSON.stringify(states["Gamemaster"]));
@@ -407,13 +410,13 @@ async function scenario(browser: Browser): Promise<void> {
   console.log("\nOpen (Gamemaster)");
   await toggle(gm, "invitations", false);
   await until("state to become open", async () => (await moduleState(gm)) === "open");
-  await until("flags to clear", async () => Object.values(await userStates(gm)).every((state) => state.saved === null));
+  await until("the record to clear", async () => Object.values(await userStates(gm)).every((state) => state.saved === null));
   states = await userStates(gm);
   check("player is restored", same(states["player"], { role: ROLE.PLAYER, saved: null }), JSON.stringify(states["player"]));
   check("trusted player is restored", same(states["trusted"], { role: ROLE.TRUSTED, saved: null }), JSON.stringify(states["trusted"]));
   check("user created during prep is left as created", same(states["late"], { role: ROLE.PLAYER, saved: null }), JSON.stringify(states["late"]));
-  check("role changed by hand during prep is kept, flag cleared", same(states["changed"], { role: ROLE.ASSISTANT, saved: null }), JSON.stringify(states["changed"]));
-  check("banned user is still banned", same(states["banned"], { role: ROLE.NONE, saved: null }), JSON.stringify(states["banned"]));
+  check("role changed by hand during prep is kept, record cleared", same(states["changed"], { role: ROLE.ASSISTANT, saved: null }), JSON.stringify(states["changed"]));
+  check("banned user is still banned, forged flag or not", same(states["banned"], { role: ROLE.NONE, saved: null }), JSON.stringify(states["banned"]));
   check("state file says open", (await stateFile()) === "open", String(await stateFile()));
   check("no prep marker remains", (await gm.eval(() => document.querySelector('.backstage[data-state="prep"]') === null)) && same(await switchInputs(gm), [false]));
 
@@ -445,9 +448,30 @@ async function scenario(browser: Browser): Promise<void> {
   await shot(assistant, "5-prep-players-expanded");
   await toggle(assistant, "players", false);
   await until("state to become open", async () => (await moduleState(assistant)) === "open");
-  await until("flags to clear", async () => Object.values(await userStates(gm)).every((state) => state.saved === null));
+  await until("the record to clear", async () => Object.values(await userStates(gm)).every((state) => state.saved === null));
   states = await userStates(gm);
   check("assistant GM can open", states["player"]?.role === ROLE.PLAYER && states["trusted"]?.role === ROLE.TRUSTED, JSON.stringify(states));
+
+  console.log("\nAssistant GM without the permission to modify settings");
+  // Switching writes world settings. Without that permission the roles would change and the state could not be recorded.
+  const original = await gm.eval(() => JSON.stringify((globalThis as unknown as LiveGlobals).game?.settings.get("core", "permissions") ?? {}));
+  try {
+    await gm.eval(async (role: typeof ROLE) => {
+      const game = (globalThis as unknown as LiveGlobals).game;
+      if (game) await game.settings.set("core", "permissions", { ...game.permissions, SETTINGS_MODIFY: [role.GAMEMASTER] });
+    }, ROLE);
+    await assistant.nav(`${ORIGIN}/game`);
+    await until("the assistant GM's world to reload", () => isReady(assistant), 40_000);
+    await expandPlayers(assistant, true);
+    await sleep(1000);
+    check("an assistant GM who may not modify settings gets no checkbox", same(await switchInputs(assistant), []) && same(await playersView(assistant), { label: false, checkbox: null }), JSON.stringify(await playersView(assistant)));
+    check("the Gamemaster still has it", same(await switchInputs(gm), [false]));
+    check("nothing was switched", (await moduleState(gm)) === "open" && (await userStates(gm))["player"]?.role === ROLE.PLAYER);
+  } finally {
+    await gm.eval(async (value: string) => {
+      await (globalThis as unknown as LiveGlobals).game?.settings.set("core", "permissions", JSON.parse(value) as unknown);
+    }, original);
+  }
 
   await cleanup(gm);
 }

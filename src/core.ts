@@ -5,9 +5,6 @@
 
 export const MODULE_ID = "backstage";
 
-/** Key of the per-user flag (`flags.backstage.savedRole`) holding the role to restore. */
-export const SAVED_ROLE_FLAG = "savedRole";
-
 /** Mirrors Foundry's `CONST.USER_ROLES`, which has been stable since v9. */
 export const USER_ROLES = {
   NONE: 0,
@@ -41,70 +38,82 @@ export function isRestorableRole(value: unknown): value is RestorableRole {
   return value === USER_ROLES.PLAYER || value === USER_ROLES.TRUSTED;
 }
 
+/**
+ * The roles Backstage has taken away, by user id. Kept in a world setting, which
+ * players cannot write, and not on the users themselves: a user may edit the
+ * flags on their own record, so a role remembered there could be forged.
+ */
+export type SavedRoles = Readonly<Record<string, RestorableRole>>;
+
+/** Read the stored record, keeping only entries that are a restorable role. */
+export function parseSavedRoles(value: unknown): SavedRoles {
+  const saved: Record<string, RestorableRole> = {};
+  if (typeof value !== "object" || value === null) return saved;
+  for (const [id, role] of Object.entries(value)) {
+    if (isRestorableRole(role)) saved[id] = role;
+  }
+  return saved;
+}
+
 /** The part of a Foundry User that the planning functions look at. */
 export interface UserSnapshot {
   readonly id: string;
   readonly role: number;
-  /** Raw value of the saved-role flag; `undefined` when absent. Never trusted as-is. */
-  readonly savedRole: unknown;
 }
 
 export interface PrepPlan {
-  /** Users to set to NONE, each with the role to remember for them. */
-  readonly lock: readonly { readonly id: string; readonly savedRole: RestorableRole }[];
+  /** Ids of the users to set to NONE. */
+  readonly lock: readonly string[];
+  /** The record to store before the roles are changed. */
+  readonly saved: SavedRoles;
 }
 
 /**
- * Decide who to lock out when entering prep.
+ * Decide who to lock out when entering prep, and what to remember.
  *
  * - Assistant GMs and Gamemasters are never touched.
- * - Users who are already NONE are never touched. That covers both users the GM
- *   banned by hand and users locked by an earlier prep, so running prep twice
- *   cannot replace a remembered role with NONE.
- * - Everyone else is locked and their *current* role is remembered. A flag left
- *   on a user who can currently log in is stale by definition (prep writes the
- *   flag and the NONE role in one update), so it is overwritten rather than kept.
+ * - Users who are already NONE are never touched, so someone banned by hand
+ *   stays as they are.
+ * - Everyone else is locked and their current role is remembered.
+ * - An entry already on record is kept only for a user who is NONE now. That is
+ *   what an earlier prep leaves behind if it changed the roles and then failed
+ *   to record the state; keeping it lets a second attempt finish the job.
  */
-export function planPrep(users: Iterable<UserSnapshot>): PrepPlan {
-  const lock: { id: string; savedRole: RestorableRole }[] = [];
+export function planPrep(users: Iterable<UserSnapshot>, recorded: SavedRoles): PrepPlan {
+  const lock: string[] = [];
+  const saved: Record<string, RestorableRole> = {};
   for (const user of users) {
-    if (!isRestorableRole(user.role)) continue;
-    lock.push({ id: user.id, savedRole: user.role });
+    if (isRestorableRole(user.role)) {
+      lock.push(user.id);
+      saved[user.id] = user.role;
+    } else if (user.role === USER_ROLES.NONE) {
+      const earlier = recorded[user.id];
+      if (earlier !== undefined) saved[user.id] = earlier;
+    }
   }
-  return { lock };
+  return { lock, saved };
 }
 
 export interface OpenPlan {
   /** Users to give their remembered role back to. */
   readonly restore: readonly { readonly id: string; readonly role: RestorableRole }[];
-  /** Users whose flag should be removed once the roles are back. */
-  readonly clearFlag: readonly string[];
-  /** Users whose flag held something that is not a restorable role; reported, not restored. */
-  readonly invalid: readonly string[];
 }
 
 /**
  * Decide whose role to give back when opening.
  *
- * - Users without a flag are skipped (created during prep, or never locked).
- * - Users who are no longer NONE were changed by a GM during prep; their role is
- *   left alone and only the flag is removed.
- * - A flag that is not PLAYER or TRUSTED is never applied. User flags are
- *   writable by the user themselves, so the flag must not be able to grant a
- *   role Backstage would never have taken away.
+ * - Users not on record are skipped (banned by hand, created during prep, or
+ *   never locked).
+ * - Users who are no longer NONE were changed by a GM during prep; their role
+ *   is left alone.
  */
-export function planOpen(users: Iterable<UserSnapshot>): OpenPlan {
+export function planOpen(users: Iterable<UserSnapshot>, recorded: SavedRoles): OpenPlan {
   const restore: { id: string; role: RestorableRole }[] = [];
-  const clearFlag: string[] = [];
-  const invalid: string[] = [];
   for (const user of users) {
-    if (user.savedRole === undefined || user.savedRole === null) continue;
-    clearFlag.push(user.id);
-    if (user.role !== USER_ROLES.NONE) continue;
-    if (isRestorableRole(user.savedRole)) restore.push({ id: user.id, role: user.savedRole });
-    else invalid.push(user.id);
+    const role = recorded[user.id];
+    if (role !== undefined && user.role === USER_ROLES.NONE) restore.push({ id: user.id, role });
   }
-  return { restore, clearFlag, invalid };
+  return { restore };
 }
 
 /** File name of the state export inside the world folder. */

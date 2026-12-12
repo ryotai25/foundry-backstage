@@ -25,6 +25,8 @@ export interface LiveGlobals {
       };
       getName(name: string): LiveUser | undefined;
     };
+    /** The permission configuration in force: permission name to the roles that hold it. */
+    readonly permissions: Readonly<Record<string, readonly number[]>>;
     readonly modules: { get(id: string): { readonly active: boolean } | undefined };
     readonly settings: {
       get(namespace: string, key: string): unknown;

@@ -1,18 +1,21 @@
 import {
   MODULE_ID,
-  SAVED_ROLE_FLAG,
   STATE_FILE_NAME,
   USER_ROLES,
   DEFAULT_STATE,
   buildStateFile,
+  parseSavedRoles,
   parseState,
   planOpen,
   planPrep,
   type BackstageState,
+  type SavedRoles,
   type UserSnapshot,
 } from "./core.ts";
 
 const SETTING_STATE = "state";
+/** The roles taken away, by user id. See `SavedRoles`. */
+const SETTING_SAVED = "savedRoles";
 
 /**
  * The module's whole vocabulary: the name of the state, one sentence saying
@@ -49,12 +52,22 @@ function currentState(): BackstageState {
   return parseState(game.settings.get(MODULE_ID, SETTING_STATE));
 }
 
+function savedRoles(): SavedRoles {
+  return parseSavedRoles(game.settings.get(MODULE_ID, SETTING_SAVED));
+}
+
 function snapshots(): UserSnapshot[] {
-  return game.users.contents.map((user) => ({
-    id: user.id,
-    role: user.role,
-    savedRole: user.getFlag(MODULE_ID, SAVED_ROLE_FLAG),
-  }));
+  return game.users.contents.map((user) => ({ id: user.id, role: user.role }));
+}
+
+/**
+ * Switching writes user roles and world settings. Assistant GMs may do both by
+ * default, but a table can take the settings permission away from them; then
+ * the roles would change and the state could not be recorded. Such a user gets
+ * no control at all.
+ */
+function maySwitch(): boolean {
+  return game.user?.isGM === true && game.user.can("SETTINGS_MODIFY");
 }
 
 /* -------------------------------------------- */
@@ -62,44 +75,34 @@ function snapshots(): UserSnapshot[] {
 /* -------------------------------------------- */
 
 /**
- * Lock out everyone below Assistant GM. The roles are written first, in one
- * batch, and the state is only recorded once the server has accepted them.
+ * Lock out everyone below Assistant GM. The roles to give back are recorded
+ * first, so that they are never lost; then the roles are written in one batch.
  * Foundry itself sends a connected user back to the join screen when their own
  * role changes, so there is nothing to do here for people who are logged in.
  */
 async function lock(): Promise<void> {
-  const plan = planPrep(snapshots());
+  const before = savedRoles();
+  const plan = planPrep(snapshots(), before);
+  await game.settings.set(MODULE_ID, SETTING_SAVED, plan.saved);
   if (plan.lock.length === 0) return;
-  await game.users.documentClass.updateDocuments(
-    plan.lock.map((entry) => ({
-      _id: entry.id,
-      role: USER_ROLES.NONE,
-      flags: { [MODULE_ID]: { [SAVED_ROLE_FLAG]: entry.savedRole } },
-    })),
-  );
+  try {
+    await game.users.documentClass.updateDocuments(plan.lock.map((id) => ({ _id: id, role: USER_ROLES.NONE })));
+  } catch (error) {
+    // Nobody was locked, so the record must not claim otherwise.
+    await game.settings.set(MODULE_ID, SETTING_SAVED, before).catch((undo: unknown) => {
+      console.warn(`${MODULE_ID} | Could not take back the record of saved roles:`, undo);
+    });
+    throw error;
+  }
 }
 
-/** Give the remembered roles back, then drop the flags. */
+/** Give the remembered roles back, then forget them. */
 async function unlock(): Promise<void> {
-  const plan = planOpen(snapshots());
+  const plan = planOpen(snapshots(), savedRoles());
   if (plan.restore.length > 0) {
-    await game.users.documentClass.updateDocuments(
-      plan.restore.map((entry) => ({ _id: entry.id, role: entry.role })),
-    );
+    await game.users.documentClass.updateDocuments(plan.restore.map((entry) => ({ _id: entry.id, role: entry.role })));
   }
-  if (plan.invalid.length > 0) {
-    console.warn(`${MODULE_ID} | Ignored a saved role that is not Player or Trusted; these users keep the role None:`, plan.invalid);
-  }
-  // A role change replaces the User instance in the collection, so look each one up again.
-  // A flag that fails to clear is harmless: it is stale, and the next prep overwrites it.
-  const cleared = await Promise.allSettled(
-    plan.clearFlag.map(async (id) => {
-      await game.users.get(id)?.unsetFlag(MODULE_ID, SAVED_ROLE_FLAG);
-    }),
-  );
-  for (const result of cleared) {
-    if (result.status === "rejected") console.warn(`${MODULE_ID} | Could not clear a saved role:`, result.reason);
-  }
+  await game.settings.set(MODULE_ID, SETTING_SAVED, {});
 }
 
 /**
@@ -142,7 +145,7 @@ async function confirmPrep(): Promise<boolean> {
 }
 
 async function switchTo(target: BackstageState): Promise<void> {
-  if (busy || game.user?.isGM !== true || target === currentState()) return;
+  if (busy || !maySwitch() || target === currentState()) return;
   busy = true;
   refresh();
   try {
@@ -170,7 +173,7 @@ async function switchTo(target: BackstageState): Promise<void> {
 /* -------------------------------------------- */
 
 /**
- * Where Backstage shows itself, all GM-only. It adds no window or menu entry of
+ * Where Backstage shows itself, only to those who may switch. It adds no window or menu entry of
  * its own:
  * - `invitations`: the Invitation Links window, where a GM already looks to let
  *   people in. One more row in the form: a checkbox named after the state.
@@ -263,7 +266,7 @@ function place(kind: HostKind, host: HTMLElement, content: HTMLElement): void {
 
 function draw(kind: HostKind, host: HTMLElement): void {
   for (const old of host.querySelectorAll(`.${CLASS_ROOT}`)) old.remove();
-  if (game.user?.isGM !== true) return;
+  if (!maySwitch()) return;
   place(kind, host, build(kind, currentState()));
 }
 
@@ -290,6 +293,12 @@ Hooks.once("init", () => {
     type: String,
     default: DEFAULT_STATE,
     onChange: refresh,
+  });
+  game.settings.register<SavedRoles>(MODULE_ID, SETTING_SAVED, {
+    scope: "world",
+    config: false,
+    type: Object,
+    default: {},
   });
 });
 

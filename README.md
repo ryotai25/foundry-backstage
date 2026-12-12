@@ -34,8 +34,8 @@ Foundry refuses to let a user with the role **None** join a world. Backstage
 uses that and nothing else.
 
 Ticking **Prep Mode** sets the role of every Player and Trusted Player to None, and
-remembers the previous role in a flag on that user (`flags.backstage.savedRole`).
-Unticking it sets the remembered role back and removes the flag.
+remembers the previous roles in a world setting. Unticking it sets the
+remembered roles back and clears the record.
 
 Rules it follows:
 
@@ -44,11 +44,10 @@ Rules it follows:
   stays banned after you open the world.
 - All roles are written in one batch, and the state is only recorded after the
   server has accepted them.
-- If you change a locked user's role by hand during prep, your change wins:
-  opening only removes that user's flag.
-- A remembered role is only ever applied if it is Player or Trusted Player.
-  Users can edit flags on their own user record, so the flag is not trusted to
-  grant anything higher.
+- If you change a locked user's role by hand during prep, your change wins.
+- The remembered roles are kept where players cannot write. Nothing a user can
+  edit on their own record decides what role they get back, and a remembered
+  role is only ever Player or Trusted Player.
 
 ## State file
 
@@ -82,8 +81,9 @@ anyone who can reach your server. It contains nothing beyond what is shown above
   back by hand in User Management.
 - Users created during Prep Mode can log in. To include them, untick it and tick it
   again.
-- Backstage edits user roles, so the person ticking the checkbox needs to be
-  allowed to do that. Gamemasters always are; Assistant Gamemasters are by default.
+- Backstage edits user roles and world settings. Gamemasters may always do
+  both. An Assistant Gamemaster whose permission to modify settings has been
+  taken away does not get the checkbox.
 
 ## Translating
 
@@ -182,7 +182,7 @@ GM が準備している間、プレイヤーをワールドに入れないよ�
 
 Foundry はロールが「なし」のユーザーをワールドに入れません。Backstage は
 プレイヤーとトラステッドプレイヤーのロールを「なし」にし、元のロールを
-そのユーザーの flag に覚えておき、開放するときに戻します。
+ワールド設定に覚えておき、開放するときに戻します。プレイヤーが書き換えられる場所には保存しません。
 
 - アシスタント GM とゲームマスターは変更しません
 - もともと「なし」だったユーザーは変更しません(開放しても BAN のままです)

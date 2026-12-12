@@ -14,14 +14,11 @@ interface FoundryUser {
   /** True for Assistant GM and above. */
   readonly isGM: boolean;
   can(action: string): boolean;
-  getFlag(scope: string, key: string): unknown;
-  unsetFlag(scope: string, key: string): Promise<unknown>;
 }
 
 interface FoundryUserUpdate {
   readonly _id: string;
   readonly role?: number;
-  readonly flags?: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
 }
 
 interface FoundryUserClass {
@@ -31,13 +28,12 @@ interface FoundryUserClass {
 interface FoundryUsers {
   readonly contents: readonly FoundryUser[];
   readonly documentClass: FoundryUserClass;
-  get(id: string): FoundryUser | undefined;
 }
 
 interface FoundrySettingConfig<T> {
   readonly scope: "world" | "client";
   readonly config: boolean;
-  readonly type: StringConstructor;
+  readonly type: StringConstructor | ObjectConstructor;
   readonly default: T;
   readonly onChange?: (value: unknown) => void;
 }
