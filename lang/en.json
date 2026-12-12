@@ -2,11 +2,13 @@
   "BACKSTAGE": {
     "Button": {
       "Prep": "Start prep",
-      "Open": "Open to players",
-      "LockMore": "Lock {count} more"
+      "Open": "End prep",
+      "LockMore": "Lock {count} more",
+      "LockMoreHint": "{count} user(s) below Assistant GM can log in. Lock them out too."
     },
     "Status": {
-      "Prep": "Prep: players cannot log in"
+      "Prep": "Prep: players cannot log in",
+      "PrepShort": "Prep"
     },
     "Confirm": {
       "Title": "Start prep",
@@ -23,6 +25,10 @@
         "Name": "Write state file",
         "Hint": "On every switch, write the current state to backstage.json in this world's folder, so that tools reading the data directory can see it while the world is not running."
       }
+    },
+    "State": {
+      "open": "Players: open",
+      "prep": "Players: prep"
     }
   }
 }

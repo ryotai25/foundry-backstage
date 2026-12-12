@@ -77,12 +77,11 @@ interface FoundryUI {
 interface FoundryHooks {
   once(hook: "init" | "ready", fn: () => void): number;
   /**
-   * Render hooks of ApplicationV2 classes. `Settings` (the sidebar tab),
-   * `InvitationLinks` and `Players` are all ApplicationV2 in v13 and v14, so
-   * `element` is a plain HTMLElement.
+   * Render hooks of ApplicationV2 classes. `InvitationLinks` and `Players` are
+   * both ApplicationV2 in v13 and v14, so `element` is a plain HTMLElement.
    */
   on(
-    hook: "renderSettings" | "renderInvitationLinks" | "renderPlayers",
+    hook: "renderInvitationLinks" | "renderPlayers",
     fn: (app: unknown, element: HTMLElement) => void,
   ): number;
 }

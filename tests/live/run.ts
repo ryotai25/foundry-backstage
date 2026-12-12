@@ -199,21 +199,45 @@ function userStates(page: Page): Promise<Record<string, UserState>> {
 const moduleState = (page: Page): Promise<unknown> =>
   page.eval(() => (globalThis as unknown as LiveGlobals).game?.settings.get("backstage", "state"));
 
-/** Show the Settings sidebar tab and report the labels of Backstage's buttons there. */
-function settingsButtons(page: Page): Promise<string[]> {
+/** Open the Invitation Links window if it is not open, and report the labels of Backstage's buttons there. */
+function switchButtons(page: Page): Promise<string[]> {
   return page.eval(() => {
     const live = globalThis as unknown as LiveGlobals;
-    live.ui?.sidebar?.expand?.();
-    live.ui?.sidebar?.changeTab("settings", "primary");
-    return [...document.querySelectorAll('.backstage[data-host="settings"] button')].map((element) => element.textContent.trim());
+    if (!document.querySelector("#invitation-links")) {
+      void new live.foundry.applications.sidebar.apps.InvitationLinks().render({ force: true });
+    }
+    return [...document.querySelectorAll('.backstage[data-host="invitations"] button')].map((element) => element.textContent.trim());
   });
+}
+
+/** What Backstage shows in the Players list right now: visible badge, visible switch label. */
+function playersView(page: Page): Promise<{ badge: boolean; button: string | null }> {
+  return page.eval(() => {
+    const visible = (element: Element | null): element is HTMLElement => element !== null && element.getClientRects().length > 0;
+    const toggle = document.querySelector("#players .backstage-switch");
+    return {
+      badge: visible(document.querySelector("#players .backstage-badge")),
+      button: visible(toggle) ? toggle.textContent.trim() : null,
+    };
+  });
+}
+
+/** Expand or collapse the Players list with its own caret. */
+async function expandPlayers(page: Page, expanded: boolean): Promise<void> {
+  await page.eval((want: boolean) => {
+    const list = document.querySelector("#players");
+    if (list?.classList.contains("expanded") !== want) document.querySelector<HTMLElement>("#players-expand")?.click();
+  }, expanded);
+  await until(`the Players list to be ${expanded ? "expanded" : "collapsed"}`, () =>
+    page.eval((want: boolean) => document.querySelector("#players")?.classList.contains("expanded") === want, expanded),
+  );
 }
 
 /** Click one of Backstage's buttons by position, and answer the confirmation if one appears. */
 async function press(page: Page, index: number, expectConfirm: boolean): Promise<void> {
-  await until("Backstage's buttons in the Settings sidebar", async () => (await settingsButtons(page)).length > index);
+  await until("Backstage's buttons in Invitation Links", async () => (await switchButtons(page)).length > index);
   await page.eval((position: number) => {
-    document.querySelectorAll<HTMLButtonElement>('.backstage[data-host="settings"] button')[position]?.click();
+    document.querySelectorAll<HTMLButtonElement>('.backstage[data-host="invitations"] button')[position]?.click();
   }, index);
   if (!expectConfirm) return;
   await until("the confirmation dialog", () =>
@@ -289,12 +313,18 @@ async function scenario(browser: Browser): Promise<void> {
 
   console.log("\nOpen");
   check("state starts as open", (await moduleState(gm)) === "open");
-  check("GM sees one button: start prep", (await settingsButtons(gm)).length === 1, (await settingsButtons(gm)).join(" | "));
+  await until("the switch in Invitation Links", async () => (await switchButtons(gm)).length === 1);
+  check("GM sees one button in Invitation Links: start prep", true, (await switchButtons(gm)).join(" | "));
   check(
-    "the Players list carries the same button",
-    await gm.eval(() => document.querySelectorAll('.backstage[data-host="players"] button').length === 1),
+    "the Settings sidebar is left alone",
+    await gm.eval(() => document.querySelector("#sidebar .backstage, #settings .backstage") === null),
   );
-  await shot(gm, "1-open-settings");
+  check("the collapsed Players list shows nothing while open", same(await playersView(gm), { badge: false, button: null }), JSON.stringify(await playersView(gm)));
+  await expandPlayers(gm, true);
+  check("the expanded Players list offers to start prep", (await playersView(gm)).button !== null && !(await playersView(gm)).badge, JSON.stringify(await playersView(gm)));
+  await shot(gm, "0-open-players-expanded");
+  await expandPlayers(gm, false);
+  await shot(gm, "1-open-gm");
 
   const player = await browser.newPage();
   const joinMs = await join_(player, `${TAG}player`);
@@ -339,26 +369,13 @@ async function scenario(browser: Browser): Promise<void> {
   check("server refuses the player's login with 401", refused.status === 401 && !refused.ready, JSON.stringify(refused));
   await shot(player, "2-prep-player-refused");
 
-  await gm.eval(() => {
-    const live = globalThis as unknown as LiveGlobals;
-    void new live.foundry.applications.sidebar.apps.InvitationLinks().render({ force: true });
+  await until("the state in Invitation Links", async () => {
+    await switchButtons(gm);
+    return gm.eval(() => document.querySelector('.backstage[data-host="invitations"][data-state="prep"] label.backstage-state') !== null);
   });
-  await until("the notice in Invitation Links", () =>
-    gm.eval(() => document.querySelector('.backstage[data-host="invitations"] .backstage-notice') !== null),
-  );
-  check("prep notice shows in Invitation Links", true);
-  check(
-    "prep notice shows in the Players list",
-    await gm.eval(() => document.querySelector('.backstage[data-host="players"] .backstage-notice') !== null),
-  );
-  check(
-    "prep notice shows in the Settings sidebar",
-    await gm.eval(() => document.querySelector('.backstage[data-host="settings"] .backstage-notice') !== null),
-  );
+  check("Invitation Links shows the prep state and one button", (await switchButtons(gm)).length === 1, (await switchButtons(gm)).join(" | "));
+  check("the collapsed Players list shows only a badge during prep", same({ ...(await playersView(gm)) }, { badge: true, button: null }), JSON.stringify(await playersView(gm)));
   await shot(gm, "3-prep-gm");
-  await gm.eval(() => {
-    document.querySelector<HTMLElement>('#invitation-links [data-action="close"]')?.click();
-  });
 
   console.log("\nDuring prep");
   await gm.eval(async (tag: string, role: typeof ROLE) => {
@@ -366,15 +383,15 @@ async function scenario(browser: Browser): Promise<void> {
     await game?.users.documentClass.create({ name: `${tag}late`, role: role.PLAYER });
     await game?.users.getName(`${tag}changed`)?.update({ role: role.PLAYER });
   }, TAG, ROLE);
-  await until("the lock-more button", async () => (await settingsButtons(gm)).length === 2);
-  const during = await settingsButtons(gm);
+  await until("the lock-more button", async () => (await switchButtons(gm)).length === 2);
+  const during = await switchButtons(gm);
   check("a second button offers to lock the 2 users who can log in again", during.length === 2 && (during[0] ?? "").includes("2"), during.join(" | "));
   await shot(gm, "4-prep-lock-more");
   // Lock only the late user: put the hand-changed one back to what a GM would leave it as, after the press.
   await gm.eval(async (tag: string, role: typeof ROLE) => {
     await (globalThis as unknown as LiveGlobals).game?.users.getName(`${tag}changed`)?.update({ role: role.ASSISTANT });
   }, TAG, ROLE);
-  await until("the count to drop to 1", async () => ((await settingsButtons(gm))[0] ?? "").includes("1"));
+  await until("the count to drop to 1", async () => ((await switchButtons(gm))[0] ?? "").includes("1"));
   await press(gm, 0, true);
   await until("the late user to be locked", async () => (await userStates(gm))["late"]?.role === ROLE.NONE);
   states = await userStates(gm);
@@ -382,7 +399,7 @@ async function scenario(browser: Browser): Promise<void> {
   check("lock-more does not disturb roles saved earlier", same(states["trusted"], { role: ROLE.NONE, saved: ROLE.TRUSTED }), JSON.stringify(states["trusted"]));
 
   console.log("\nOpen (Gamemaster)");
-  const buttons = await settingsButtons(gm);
+  const buttons = await switchButtons(gm);
   await press(gm, buttons.length - 1, false);
   await until("state to become open", async () => (await moduleState(gm)) === "open");
   await until("flags to clear", async () => Object.values(await userStates(gm)).every((state) => state.saved === null));
@@ -393,7 +410,7 @@ async function scenario(browser: Browser): Promise<void> {
   check("role changed by hand during prep is kept, flag cleared", same(states["changed"], { role: ROLE.ASSISTANT, saved: null }), JSON.stringify(states["changed"]));
   check("banned user is still banned", same(states["banned"], { role: ROLE.NONE, saved: null }), JSON.stringify(states["banned"]));
   check("state file says open", (await stateFile()) === "open", String(await stateFile()));
-  check("no prep notice remains", await gm.eval(() => document.querySelector(".backstage-notice") === null));
+  check("no prep marker remains", await gm.eval(() => document.querySelector('.backstage[data-state="prep"], .backstage-badge') === null));
 
   // Foundry issue #13161: a user who was kicked could not rejoin for minutes. Rejoin at once.
   try {
@@ -409,14 +426,21 @@ async function scenario(browser: Browser): Promise<void> {
   }, TAG, ROLE);
   const assistant = await browser.newPage();
   await join_(assistant, `${TAG}assistant`);
-  check("assistant GM sees the button", (await settingsButtons(assistant)).length === 1);
+  await until("the switch for the assistant GM", async () => (await switchButtons(assistant)).length === 1);
+  check("assistant GM sees the button", true);
   await press(assistant, 0, true);
   await until("state to become prep", async () => (await moduleState(assistant)) === "prep");
   states = await userStates(gm);
   check("assistant GM can start prep", states["player"]?.role === ROLE.NONE && states["trusted"]?.role === ROLE.NONE, JSON.stringify(states));
-  check("the other GM's screen follows", (await settingsButtons(gm)).length === 1 && (await moduleState(gm)) === "prep");
+  check("the other GM's screen follows", (await switchButtons(gm)).length === 1 && (await moduleState(gm)) === "prep");
   check("state file says prep", (await stateFile()) === "prep", String(await stateFile()));
-  await press(assistant, (await settingsButtons(assistant)).length - 1, false);
+  // End prep from the expanded Players list this time.
+  await expandPlayers(assistant, true);
+  await until("the switch in the expanded Players list", async () => (await playersView(assistant)).button !== null);
+  await shot(assistant, "5-prep-players-expanded");
+  await assistant.eval(() => {
+    document.querySelector<HTMLButtonElement>("#players .backstage-switch")?.click();
+  });
   await until("state to become open", async () => (await moduleState(assistant)) === "open");
   await until("flags to clear", async () => Object.values(await userStates(gm)).every((state) => state.saved === null));
   states = await userStates(gm);

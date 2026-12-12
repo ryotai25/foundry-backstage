@@ -1,26 +1,46 @@
-/* The switch sits among the core buttons of the Settings sidebar and inherits their look. */
-.backstage {
-  display: contents;
+/* Invitation Links: a row like the window's own. The label states who can log in; the switch sits where the other rows have a field. */
+.backstage > label.backstage-state {
+  white-space: nowrap;
 }
 
-.backstage .backstage-notice {
-  margin: 0;
-  padding: 4px 8px;
-  border: 1px solid var(--color-level-warning, #ee9b3a);
-  border-radius: 4px;
-  background: var(--color-level-warning-bg, rgb(238 155 58 / 20%));
-  color: var(--color-text-primary, inherit);
-  font-size: var(--font-size-13, 0.8125rem);
-  line-height: 1.4;
-  text-align: center;
+.backstage[data-state="prep"] > label.backstage-state {
+  color: var(--color-level-warning, #ee9b3a);
 }
 
-/* The Players list ignores the pointer outside its rows, and has no gap between its parts. */
+.backstage .form-fields {
+  flex-wrap: nowrap;
+  justify-content: flex-end;
+}
+
+.backstage .form-fields > button {
+  flex: none;
+  width: auto;
+  white-space: nowrap;
+}
+
+/* Players list. The list ignores the pointer outside its rows, hence pointer-events. */
 #players .backstage > * {
   margin: 4px 0 0;
   pointer-events: all;
 }
 
-#players .backstage button {
+/* Collapsed: a one-word badge during prep, nothing otherwise. */
+#players .backstage-badge {
+  color: var(--color-level-warning, #ee9b3a);
+  font-size: var(--font-size-13, 0.8125rem);
+}
+
+#players.expanded .backstage-badge,
+#players:not(.expanded) .backstage-switch {
+  display: none;
+}
+
+/* Expanded: the switch, tinted during prep. */
+#players .backstage-switch {
   width: 100%;
+}
+
+#players .backstage[data-state="prep"] .backstage-switch {
+  border-color: var(--color-level-warning, #ee9b3a);
+  color: var(--color-level-warning, #ee9b3a);
 }

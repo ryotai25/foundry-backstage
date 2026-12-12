@@ -157,75 +157,104 @@ async function switchTo(target: BackstageState): Promise<void> {
 /* -------------------------------------------- */
 
 /**
- * Where Backstage shows itself, all GM-only:
- * - `settings`: the Access section of the Settings sidebar, next to Invitation
- *   Links and Log Out. Carries the switch.
- * - `players`: the Players list. Carries the switch too, so the state stays
- *   visible while the sidebar is on another tab. Some GMs hide this list, which
- *   is why it is not the only place.
- * - `invitations`: the Invitation Links window. During prep it carries a notice
- *   only, because the links it shows will not let a player in.
+ * Where Backstage shows itself, all GM-only. It adds no window or menu entry of
+ * its own:
+ * - `invitations`: the Invitation Links window, where a GM already looks to let
+ *   people in. One more row in the form: the state, and the switch.
+ * - `players`: the Players list. Collapsed, as it is during play, it shows
+ *   nothing while open and a one-word badge during prep. Expanded, it shows the
+ *   switch, so the state can be changed without opening that window.
  */
-type HostKind = "settings" | "invitations" | "players";
+type HostKind = "invitations" | "players";
 
 const CLASS_ROOT = "backstage";
 
 /** Elements Backstage has drawn into, so a state change can redraw them without the apps re-rendering. */
 const hosts = new Map<HTMLElement, HostKind>();
 
-function button(label: string, icon: string, target: BackstageState): HTMLButtonElement {
+function icon(name: string): HTMLElement {
+  const glyph = document.createElement("i");
+  glyph.className = `fa-solid ${name}`;
+  glyph.inert = true;
+  return glyph;
+}
+
+function button(label: string, iconName: string, target: BackstageState): HTMLButtonElement {
   const element = document.createElement("button");
   element.type = "button";
   element.disabled = busy;
-  const glyph = document.createElement("i");
-  glyph.className = `fa-solid ${icon}`;
-  glyph.inert = true;
-  element.append(glyph, ` ${label}`);
+  element.append(icon(iconName), ` ${label}`);
   element.addEventListener("click", () => void switchTo(target));
   return element;
 }
 
-function notice(): HTMLElement {
-  const element = document.createElement("p");
-  element.className = "backstage-notice";
-  const glyph = document.createElement("i");
-  glyph.className = "fa-solid fa-lock";
-  glyph.inert = true;
-  element.append(glyph, ` ${t("Status.Prep")}`);
-  return element;
+/** A row shaped like the window's own "Local Network" and "Internet" rows. */
+function invitationRow(state: BackstageState): HTMLElement {
+  const row = document.createElement("div");
+  row.className = `form-group ${CLASS_ROOT}`;
+
+  // The label is the state itself: "Players: prep" needs no separate field.
+  const label = document.createElement("label");
+  label.className = "backstage-state";
+  label.append(icon(state === "prep" ? "fa-lock" : "fa-lock-open"), ` ${t(`State.${state}`)}`);
+
+  const fields = document.createElement("div");
+  fields.className = "form-fields";
+  if (state === "prep") {
+    const unlocked = planPrep(snapshots()).lock.length;
+    if (unlocked > 0) {
+      const more = button(tf("Button.LockMore", { count: unlocked }), "fa-user-lock", "prep");
+      // `data-tooltip-text` is shown as plain text by Foundry, never parsed as HTML.
+      more.dataset["tooltipText"] = tf("Button.LockMoreHint", { count: unlocked });
+      fields.append(more);
+    }
+    fields.append(button(t("Button.Open"), "fa-lock-open", "open"));
+  } else {
+    fields.append(button(t("Button.Prep"), "fa-lock", "prep"));
+  }
+  row.append(label, fields);
+  return row;
 }
 
-/** Build what one host shows. DOM calls only: no string reaches the page as HTML. */
-function build(kind: HostKind, state: BackstageState): HTMLElement | null {
-  const hasSwitch = kind !== "invitations";
-  if (!hasSwitch && state !== "prep") return null;
+/**
+ * Collapsed, the list shows a one-word badge during prep and nothing otherwise.
+ * Expanded, it shows the switch. Which of the two is visible is decided by the
+ * stylesheet from the list's own `expanded` class, so expanding needs no redraw.
+ */
+function playersControls(state: BackstageState): HTMLElement {
   const root = document.createElement("div");
   root.className = CLASS_ROOT;
-  root.dataset["state"] = state;
-  root.dataset["host"] = kind;
-  if (state === "prep") root.append(notice());
-  if (hasSwitch) {
-    if (state === "prep") {
-      const unlocked = planPrep(snapshots()).lock.length;
-      if (unlocked > 0) root.append(button(tf("Button.LockMore", { count: unlocked }), "fa-user-lock", "prep"));
-      root.append(button(t("Button.Open"), "fa-lock-open", "open"));
-    } else {
-      root.append(button(t("Button.Prep"), "fa-lock", "prep"));
-    }
+  if (state === "prep") {
+    const badge = document.createElement("p");
+    badge.className = "backstage-badge";
+    badge.append(icon("fa-lock"), ` ${t("Status.PrepShort")}`);
+    // `data-tooltip-text` is shown as plain text by Foundry, never parsed as HTML.
+    badge.dataset["tooltipText"] = t("Status.Prep");
+    root.append(badge);
   }
+  const toggle =
+    state === "prep" ? button(t("Button.Open"), "fa-lock-open", "open") : button(t("Button.Prep"), "fa-lock", "prep");
+  toggle.classList.add("backstage-switch");
+  root.append(toggle);
   return root;
 }
 
+/** Build what one host shows. DOM calls only: no string reaches the page as HTML. */
+function build(kind: HostKind, state: BackstageState): HTMLElement {
+  let content: HTMLElement;
+  if (kind === "invitations") content = invitationRow(state);
+  else content = playersControls(state);
+  content.dataset["state"] = state;
+  content.dataset["host"] = kind;
+  return content;
+}
+
 function place(kind: HostKind, host: HTMLElement, content: HTMLElement): void {
-  if (kind === "settings") {
-    const section = host.querySelector("section.access");
-    const invite = section?.querySelector('[data-app="invitations"]');
-    if (invite) invite.after(content);
-    else (section ?? host).append(content);
-  } else if (kind === "invitations") {
-    const hint = host.querySelector(".window-content .hint, .hint");
-    if (hint) hint.before(content);
-    else host.append(content);
+  if (kind === "invitations") {
+    const rows = host.querySelectorAll(".form-group");
+    const last = rows[rows.length - 1];
+    if (last) last.after(content);
+    else (host.querySelector(".window-content") ?? host).append(content);
   } else {
     const stats = host.querySelector("#performance-stats");
     if (stats) stats.before(content);
@@ -236,8 +265,7 @@ function place(kind: HostKind, host: HTMLElement, content: HTMLElement): void {
 function draw(kind: HostKind, host: HTMLElement): void {
   for (const old of host.querySelectorAll(`.${CLASS_ROOT}`)) old.remove();
   if (game.user?.isGM !== true) return;
-  const content = build(kind, currentState());
-  if (content) place(kind, host, content);
+  place(kind, host, build(kind, currentState()));
 }
 
 function refresh(): void {
@@ -274,13 +302,10 @@ Hooks.once("init", () => {
   });
 });
 
-Hooks.on("renderSettings", (_app, element) => {
-  attach("settings", element);
-});
 Hooks.on("renderInvitationLinks", (_app, element) => {
   attach("invitations", element);
 });
-// The Players list re-renders whenever a user's role changes, which also keeps "Lock N more" current.
+// The Players list re-renders whenever a user's role changes; redrawing here keeps "Lock N more" current.
 Hooks.on("renderPlayers", (_app, element) => {
   attach("players", element);
   refresh();

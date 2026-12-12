@@ -16,18 +16,20 @@ it does for a banned user.
 
 ## Use
 
-Enable the module. Assistant GMs and Gamemasters get a button in two places:
-under **Invitation Links** in the Game Access section of the Settings sidebar,
-and at the bottom of the Players list.
+Enable the module. Backstage adds no window or menu entry of its own. Assistant
+GMs and Gamemasters get one more row at the bottom of the **Invitation Links**
+window (Settings sidebar → Game Access), showing whether players can log in,
+with the switch next to it.
 
 | Button | What it does |
 | --- | --- |
 | **Start prep** | Locks out every user below Assistant GM. Asks for confirmation first. |
-| **Open to players** | Gives everyone their role back. |
+| **End prep** | Gives everyone their role back. |
 | **Lock N more** | Shown during prep when someone can log in again (a user created, or unlocked by hand, since prep started). |
 
-While the world is in prep, GMs see a notice in both places and in the
-Invitation Links window, since the links shown there will not let a player in.
+The Players list carries the same switch when it is expanded. Collapsed, as it
+is during play, it shows nothing while the world is open and a small "Prep"
+badge during prep.
 
 Players who are connected when prep starts are returned to the login screen by
 Foundry itself.
@@ -39,7 +41,7 @@ uses that and nothing else.
 
 **Start prep** sets the role of every Player and Trusted Player to None, and
 remembers the previous role in a flag on that user (`flags.backstage.savedRole`).
-**Open to players** sets the remembered role back and removes the flag.
+**End prep** sets the remembered role back and removes the flag.
 
 Rules it follows:
 
@@ -154,12 +156,14 @@ GM が準備している間、プレイヤーをワールドに入れないよ�
 
 ### 使い方
 
-module を有効にすると、アシスタント GM とゲームマスターには、設定サイドバーの
-「アクセス」欄(招待リンクの下)と、プレイヤー一覧の下の 2 か所にボタンが出ます。
-準備中は、その 2 か所と招待リンクの窓に表示が出ます。
+独自の窓やメニューは足しません。module を有効にすると、アシスタント GM と
+ゲームマスターには、招待リンクの窓(設定サイドバー → アクセス)のいちばん下に
+1 行増え、プレイヤーがログインできるかどうかの表示と切り替えのボタンが出ます。
+プレイヤー一覧を展開したときにも同じ切り替えのボタンが出ます。畳んだ状態では、
+開放中は何も出ず、準備中だけ小さく「準備中」と出ます。
 
 - **準備中にする**: アシスタント GM 未満の全員を締め出します(確認あり)
-- **開放する**: 全員のロールを元に戻します
+- **準備中を解除**: 全員のロールを元に戻します
 - **あと N 人を締め出す**: 準備中に作ったユーザーなど、ログインできる人が
   残っているときに出ます
 
