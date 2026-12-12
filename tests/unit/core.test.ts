@@ -8,7 +8,7 @@ import {
   planOpen,
   planPrep,
   type UserSnapshot,
-} from "../src/core.ts";
+} from "../../src/core.ts";
 
 const { NONE, PLAYER, TRUSTED, ASSISTANT, GAMEMASTER } = USER_ROLES;
 

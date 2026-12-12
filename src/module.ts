@@ -14,7 +14,6 @@ import {
 
 const SETTING_STATE = "state";
 const SETTING_EXPORT = "exportStateFile";
-const CONTROLS_ID = "backstage-controls";
 
 /** True while a switch is running on this client, so a second click cannot overlap it. */
 let busy = false;
@@ -130,6 +129,7 @@ async function confirmPrep(count: number): Promise<boolean> {
 async function switchTo(target: BackstageState): Promise<void> {
   if (busy || game.user?.isGM !== true) return;
   busy = true;
+  refresh();
   try {
     if (target === "prep") {
       const pending = planPrep(snapshots()).lock.length;
@@ -148,58 +148,108 @@ async function switchTo(target: BackstageState): Promise<void> {
     ui.notifications.error(t("Notify.Failed"));
   } finally {
     busy = false;
-    ui.players?.render();
+    refresh();
   }
 }
 
 /* -------------------------------------------- */
-/*  Controls in the Players list                */
+/*  User interface                              */
 /* -------------------------------------------- */
+
+/**
+ * Where Backstage shows itself, all GM-only:
+ * - `settings`: the Access section of the Settings sidebar, next to Invitation
+ *   Links and Log Out. Carries the switch.
+ * - `players`: the Players list. Carries the switch too, so the state stays
+ *   visible while the sidebar is on another tab. Some GMs hide this list, which
+ *   is why it is not the only place.
+ * - `invitations`: the Invitation Links window. During prep it carries a notice
+ *   only, because the links it shows will not let a player in.
+ */
+type HostKind = "settings" | "invitations" | "players";
+
+const CLASS_ROOT = "backstage";
+
+/** Elements Backstage has drawn into, so a state change can redraw them without the apps re-rendering. */
+const hosts = new Map<HTMLElement, HostKind>();
 
 function button(label: string, icon: string, target: BackstageState): HTMLButtonElement {
   const element = document.createElement("button");
   element.type = "button";
-  element.className = "backstage-button";
   element.disabled = busy;
   const glyph = document.createElement("i");
   glyph.className = `fa-solid ${icon}`;
   glyph.inert = true;
-  const text = document.createElement("span");
-  text.textContent = label;
-  element.append(glyph, text);
+  element.append(glyph, ` ${label}`);
   element.addEventListener("click", () => void switchTo(target));
   return element;
 }
 
-/** Build the controls with DOM calls only: no string reaches the page as HTML. */
-function buildControls(): HTMLElement {
-  const state = currentState();
-  const controls = document.createElement("div");
-  controls.id = CONTROLS_ID;
-  controls.dataset["state"] = state;
-
-  if (state === "prep") {
-    const status = document.createElement("p");
-    status.className = "backstage-status";
-    status.textContent = t("Status.Prep");
-    controls.append(status);
-
-    const unlocked = planPrep(snapshots()).lock.length;
-    if (unlocked > 0) controls.append(button(tf("Button.LockMore", { count: unlocked }), "fa-user-lock", "prep"));
-    controls.append(button(t("Button.Open"), "fa-lock-open", "open"));
-  } else {
-    controls.append(button(t("Button.Prep"), "fa-lock", "prep"));
-  }
-  return controls;
+function notice(): HTMLElement {
+  const element = document.createElement("p");
+  element.className = "backstage-notice";
+  const glyph = document.createElement("i");
+  glyph.className = "fa-solid fa-lock";
+  glyph.inert = true;
+  element.append(glyph, ` ${t("Status.Prep")}`);
+  return element;
 }
 
-function renderControls(root: HTMLElement): void {
-  root.querySelector(`#${CONTROLS_ID}`)?.remove();
+/** Build what one host shows. DOM calls only: no string reaches the page as HTML. */
+function build(kind: HostKind, state: BackstageState): HTMLElement | null {
+  const hasSwitch = kind !== "invitations";
+  if (!hasSwitch && state !== "prep") return null;
+  const root = document.createElement("div");
+  root.className = CLASS_ROOT;
+  root.dataset["state"] = state;
+  root.dataset["host"] = kind;
+  if (state === "prep") root.append(notice());
+  if (hasSwitch) {
+    if (state === "prep") {
+      const unlocked = planPrep(snapshots()).lock.length;
+      if (unlocked > 0) root.append(button(tf("Button.LockMore", { count: unlocked }), "fa-user-lock", "prep"));
+      root.append(button(t("Button.Open"), "fa-lock-open", "open"));
+    } else {
+      root.append(button(t("Button.Prep"), "fa-lock", "prep"));
+    }
+  }
+  return root;
+}
+
+function place(kind: HostKind, host: HTMLElement, content: HTMLElement): void {
+  if (kind === "settings") {
+    const section = host.querySelector("section.access");
+    const invite = section?.querySelector('[data-app="invitations"]');
+    if (invite) invite.after(content);
+    else (section ?? host).append(content);
+  } else if (kind === "invitations") {
+    const hint = host.querySelector(".window-content .hint, .hint");
+    if (hint) hint.before(content);
+    else host.append(content);
+  } else {
+    const stats = host.querySelector("#performance-stats");
+    if (stats) stats.before(content);
+    else host.append(content);
+  }
+}
+
+function draw(kind: HostKind, host: HTMLElement): void {
+  for (const old of host.querySelectorAll(`.${CLASS_ROOT}`)) old.remove();
   if (game.user?.isGM !== true) return;
-  const controls = buildControls();
-  const stats = root.querySelector("#performance-stats");
-  if (stats) stats.before(controls);
-  else root.append(controls);
+  const content = build(kind, currentState());
+  if (content) place(kind, host, content);
+}
+
+function refresh(): void {
+  for (const [host, kind] of hosts) {
+    if (host.isConnected) draw(kind, host);
+    else hosts.delete(host);
+  }
+}
+
+function attach(kind: HostKind, host: HTMLElement): void {
+  hosts.set(host, kind);
+  draw(kind, host);
 }
 
 /* -------------------------------------------- */
@@ -212,7 +262,7 @@ Hooks.once("init", () => {
     config: false,
     type: String,
     default: DEFAULT_STATE,
-    onChange: () => void ui.players?.render(),
+    onChange: refresh,
   });
   game.settings.register<boolean>(MODULE_ID, SETTING_EXPORT, {
     name: "BACKSTAGE.Settings.Export.Name",
@@ -224,6 +274,14 @@ Hooks.once("init", () => {
   });
 });
 
+Hooks.on("renderSettings", (_app, element) => {
+  attach("settings", element);
+});
+Hooks.on("renderInvitationLinks", (_app, element) => {
+  attach("invitations", element);
+});
+// The Players list re-renders whenever a user's role changes, which also keeps "Lock N more" current.
 Hooks.on("renderPlayers", (_app, element) => {
-  renderControls(element);
+  attach("players", element);
+  refresh();
 });

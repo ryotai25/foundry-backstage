@@ -1,0 +1,471 @@
+/**
+ * Live verification: start a real Foundry server, drive it with headless
+ * Chrome, and check what unit tests cannot — that the server really refuses a
+ * locked-out player, that Foundry sends connected players back to the join
+ * screen, and that the controls render.
+ *
+ *   npm run verify:live
+ *
+ * Not run in CI: it needs a licensed Foundry install and Chrome on this machine.
+ * Configuration comes from the environment, or from `.env` (see `.env.example`).
+ *
+ * It only ever touches its own world (`backstage-test`), which it creates on
+ * first run together with an empty stub system, inside the data path you name.
+ */
+import { spawn, spawnSync, type ChildProcess } from "node:child_process";
+import { existsSync, lstatSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
+import { fileURLToPath } from "node:url";
+
+import { launchBrowser, type Browser, type Page } from "./cdp.ts";
+import type { LiveGlobals } from "./page-types.ts";
+
+const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+const FOUNDRY_APP = process.env["FOUNDRY_APP"] ?? "";
+const DATA_PATH = process.env["FVTT_DATA_PATH"] ?? "";
+const PORT = Number(process.env["FVTT_PORT"] ?? 30014);
+const CDP_PORT = Number(process.env["CDP_PORT"] ?? 9224);
+const ORIGIN = `http://localhost:${PORT}`;
+const WORLD = "backstage-test";
+const STUB_SYSTEM = "backstage-stub";
+const SHOTS = join(REPO, "tests/live/shots");
+
+/** Every user the checks create starts with this, and is deleted afterwards. */
+const TAG = "bstest-";
+const ROLE = { NONE: 0, PLAYER: 1, TRUSTED: 2, ASSISTANT: 3, GAMEMASTER: 4 } as const;
+
+/* -------------------------------------------- */
+/*  Setup                                       */
+/* -------------------------------------------- */
+
+function fail(message: string): never {
+  console.error(message);
+  process.exit(1);
+}
+
+function preflight(): { generation: number; build: number } {
+  const problems: string[] = [];
+  if (FOUNDRY_APP === "") problems.push("FOUNDRY_APP is not set (the folder containing Foundry's main.mjs)");
+  else if (!existsSync(join(FOUNDRY_APP, "main.mjs"))) problems.push(`No main.mjs in FOUNDRY_APP: ${FOUNDRY_APP}`);
+  if (DATA_PATH === "") problems.push("FVTT_DATA_PATH is not set (a data path used for development only)");
+  else if (!existsSync(join(DATA_PATH, "Config/license.json"))) problems.push(`No signed license in FVTT_DATA_PATH: ${DATA_PATH}`);
+  if (PORT === 30000) problems.push("FVTT_PORT is 30000, Foundry's default; use another port so a real game is never touched");
+  if (problems.length > 0) fail(`Live verification cannot start:\n  - ${problems.join("\n  - ")}\nSee .env.example.`);
+
+  const manifest: unknown = JSON.parse(readFileSync(join(FOUNDRY_APP, "package.json"), "utf8"));
+  const release = (manifest as { release?: { generation?: unknown; build?: unknown } }).release;
+  if (typeof release?.generation !== "number" || typeof release.build !== "number") fail("Cannot read Foundry's release from package.json");
+  return { generation: release.generation, build: release.build };
+}
+
+function writeJsonIfMissing(path: string, value: unknown): void {
+  if (existsSync(path)) return;
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`);
+}
+
+/** True if anything is at the path, including a link whose target is gone. */
+function present(path: string): boolean {
+  try {
+    lstatSync(path);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Create the test world, its stub system and the module link, if they are not there yet. */
+function ensureFixtures(release: { generation: number; build: number }): void {
+  const data = join(DATA_PATH, "Data");
+  const compatibility = { minimum: String(release.generation), verified: String(release.generation) };
+  writeJsonIfMissing(join(data, "systems", STUB_SYSTEM, "system.json"), {
+    id: STUB_SYSTEM,
+    title: "Backstage Test Stub",
+    description: "An empty game system, so the Backstage test world depends on no real one.",
+    version: "1.0.0",
+    compatibility: { minimum: "13", verified: "14" },
+  });
+  writeJsonIfMissing(join(data, "worlds", WORLD, "world.json"), {
+    id: WORLD,
+    title: "Backstage Test",
+    system: STUB_SYSTEM,
+    coreVersion: `${release.generation}.${release.build}`,
+    systemVersion: "1.0.0",
+    compatibility,
+  });
+  mkdirSync(join(data, "worlds", WORLD, "data"), { recursive: true });
+
+  const link = join(data, "modules", "backstage");
+  if (!present(link)) symlinkSync(REPO, link, "dir");
+}
+
+async function startFoundry(): Promise<ChildProcess> {
+  const child = spawn(
+    process.execPath,
+    [join(FOUNDRY_APP, "main.mjs"), `--dataPath=${DATA_PATH}`, `--port=${PORT}`, `--world=${WORLD}`],
+    { stdio: "ignore" },
+  );
+  let location = "";
+  for (let i = 0; i < 300; i++) {
+    try {
+      const response = await fetch(ORIGIN, { redirect: "manual" });
+      location = response.headers.get("location") ?? "";
+      if (location.endsWith("/join")) return child;
+    } catch {
+      // Not listening yet.
+    }
+    if (child.exitCode !== null) throw new Error(`Foundry exited at startup (code ${child.exitCode}). Is the port in use?`);
+    await sleep(200);
+  }
+  child.kill();
+  throw new Error(`World ${WORLD} did not open (last redirect: ${location === "" ? "none" : location})`);
+}
+
+/* -------------------------------------------- */
+/*  Page helpers                                */
+/* -------------------------------------------- */
+
+async function until(what: string, probe: () => Promise<boolean>, timeoutMs = 20_000): Promise<number> {
+  const start = Date.now();
+  while (Date.now() - start < timeoutMs) {
+    if (await probe()) return Date.now() - start;
+    await sleep(200);
+  }
+  throw new Error(`Timed out after ${timeoutMs} ms waiting for: ${what}`);
+}
+
+/** Fill in the join form. Returns once the form is submitted; the outcome is for the caller to check. */
+async function submitJoin(page: Page, name: string): Promise<void> {
+  await page.nav(`${ORIGIN}/join`);
+  const filled = await page.eval((userName: string) => {
+    const live = globalThis as unknown as LiveGlobals;
+    // Record the status of the join request, so a refusal can be told from a slow login.
+    const original = globalThis.fetch;
+    globalThis.fetch = async (...args): Promise<Response> => {
+      const response = await original(...args);
+      const [input, init] = args;
+      if ((init?.method ?? "GET").toUpperCase() === "POST" && (typeof input === "string" ? input : "").includes("join")) {
+        live.backstageJoinStatus = response.status;
+      }
+      return response;
+    };
+    // The user field is a <select name=userId> in most builds and a free-text <input name=username> in 14.366.
+    const select = document.querySelector<HTMLSelectElement>("select[name=userId], select[name=userid]");
+    const input = document.querySelector<HTMLInputElement>("input[name=username]");
+    if (select) {
+      const option = [...select.options].find((candidate) => candidate.textContent.trim() === userName);
+      if (!option) return "no such user in the list";
+      select.value = option.value;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    } else if (input) {
+      input.value = userName;
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    } else {
+      return "no user field on the join page";
+    }
+    document.querySelector<HTMLButtonElement>("button[name=join]")?.click();
+    return "ok";
+  }, name);
+  if (filled !== "ok") throw new Error(`Join as ${name}: ${filled}`);
+}
+
+const isReady = (page: Page): Promise<boolean> =>
+  page.eval(() => (globalThis as unknown as LiveGlobals).game?.ready === true);
+
+async function join_(page: Page, name: string): Promise<number> {
+  await submitJoin(page, name);
+  return until(`${name} to be in the game`, () => isReady(page), 40_000);
+}
+
+interface UserState {
+  readonly role: number;
+  readonly saved: unknown;
+}
+
+/** Roles and saved-role flags of the test users, by name without the tag. */
+function userStates(page: Page): Promise<Record<string, UserState>> {
+  return page.eval((tag: string) => {
+    const live = globalThis as unknown as LiveGlobals;
+    const states: Record<string, { role: number; saved: unknown }> = {};
+    for (const user of live.game?.users.contents ?? []) {
+      if (!user.name.startsWith(tag) && user.name !== "Gamemaster") continue;
+      states[user.name.replace(tag, "")] = { role: user.role, saved: user.flags["backstage"]?.["savedRole"] ?? null };
+    }
+    return states;
+  }, TAG);
+}
+
+const moduleState = (page: Page): Promise<unknown> =>
+  page.eval(() => (globalThis as unknown as LiveGlobals).game?.settings.get("backstage", "state"));
+
+/** Show the Settings sidebar tab and report the labels of Backstage's buttons there. */
+function settingsButtons(page: Page): Promise<string[]> {
+  return page.eval(() => {
+    const live = globalThis as unknown as LiveGlobals;
+    live.ui?.sidebar?.expand?.();
+    live.ui?.sidebar?.changeTab("settings", "primary");
+    return [...document.querySelectorAll('.backstage[data-host="settings"] button')].map((element) => element.textContent.trim());
+  });
+}
+
+/** Click one of Backstage's buttons by position, and answer the confirmation if one appears. */
+async function press(page: Page, index: number, expectConfirm: boolean): Promise<void> {
+  await until("Backstage's buttons in the Settings sidebar", async () => (await settingsButtons(page)).length > index);
+  await page.eval((position: number) => {
+    document.querySelectorAll<HTMLButtonElement>('.backstage[data-host="settings"] button')[position]?.click();
+  }, index);
+  if (!expectConfirm) return;
+  await until("the confirmation dialog", () =>
+    page.eval(() => document.querySelector('dialog button[data-action="yes"], .dialog button[data-action="yes"]') !== null),
+  );
+  await page.eval(() => {
+    document.querySelector<HTMLButtonElement>('dialog button[data-action="yes"], .dialog button[data-action="yes"]')?.click();
+  });
+}
+
+async function stateFile(): Promise<unknown> {
+  const response = await fetch(`${ORIGIN}/worlds/${WORLD}/backstage.json`, { cache: "no-store" });
+  if (!response.ok) return `HTTP ${response.status}`;
+  return (await response.json() as { state?: unknown }).state;
+}
+
+/* -------------------------------------------- */
+/*  Checks                                      */
+/* -------------------------------------------- */
+
+interface Result {
+  readonly name: string;
+  readonly ok: boolean;
+  readonly detail: string;
+}
+const results: Result[] = [];
+
+function check(name: string, ok: boolean, detail = ""): void {
+  results.push({ name, ok, detail });
+  console.log(`  ${ok ? "ok  " : "FAIL"} ${name}${detail === "" ? "" : ` — ${detail}`}`);
+}
+
+function same(actual: unknown, expected: unknown): boolean {
+  return JSON.stringify(actual) === JSON.stringify(expected);
+}
+
+async function scenario(browser: Browser): Promise<void> {
+  mkdirSync(SHOTS, { recursive: true });
+  const gm = await browser.newPage();
+  await join_(gm, "Gamemaster");
+  const generation = await gm.eval(() => (globalThis as unknown as LiveGlobals).game?.release.generation ?? 0);
+  const shot = async (page: Page, name: string): Promise<void> => {
+    await sleep(600); // let the sidebar finish sliding
+    await page.shot(join(SHOTS, `v${generation}-${name}.png`));
+  };
+
+  console.log("\nSetup");
+  const active = await gm.eval(() => (globalThis as unknown as LiveGlobals).game?.modules.get("backstage")?.active === true);
+  if (!active) {
+    await gm.eval(async () => {
+      const game = (globalThis as unknown as LiveGlobals).game;
+      const current = game?.settings.get("core", "moduleConfiguration");
+      await game?.settings.set("core", "moduleConfiguration", { ...(typeof current === "object" ? current : {}), backstage: true });
+    });
+    await gm.nav(`${ORIGIN}/game`);
+    await until("the world to reload with the module", () => isReady(gm), 40_000);
+  }
+  check(
+    "module is active",
+    await gm.eval(() => (globalThis as unknown as LiveGlobals).game?.modules.get("backstage")?.active === true),
+  );
+
+  // Leftovers from an interrupted run would skew every count below.
+  await cleanup(gm);
+  await gm.eval(async (tag: string, role: typeof ROLE) => {
+    const users = (globalThis as unknown as LiveGlobals).game?.users.documentClass;
+    await users?.create({ name: `${tag}player`, role: role.PLAYER });
+    await users?.create({ name: `${tag}trusted`, role: role.TRUSTED });
+    await users?.create({ name: `${tag}changed`, role: role.TRUSTED });
+    await users?.create({ name: `${tag}assistant`, role: role.ASSISTANT });
+    await users?.create({ name: `${tag}banned`, role: role.NONE });
+  }, TAG, ROLE);
+
+  console.log("\nOpen");
+  check("state starts as open", (await moduleState(gm)) === "open");
+  check("GM sees one button: start prep", (await settingsButtons(gm)).length === 1, (await settingsButtons(gm)).join(" | "));
+  check(
+    "the Players list carries the same button",
+    await gm.eval(() => document.querySelectorAll('.backstage[data-host="players"] button').length === 1),
+  );
+  await shot(gm, "1-open-settings");
+
+  const player = await browser.newPage();
+  const joinMs = await join_(player, `${TAG}player`);
+  check("player can join while open", true, `${joinMs} ms`);
+  check(
+    "player sees no Backstage controls",
+    await player.eval(() => {
+      const live = globalThis as unknown as LiveGlobals;
+      live.ui?.sidebar?.expand?.();
+      live.ui?.sidebar?.changeTab("settings", "primary");
+      return document.querySelector(".backstage") === null;
+    }),
+  );
+  // A player may edit flags on their own user. The forged value must not survive prep.
+  await player.eval(async (role: typeof ROLE) => {
+    await (globalThis as unknown as LiveGlobals).game?.user.setFlag("backstage", "savedRole", role.GAMEMASTER);
+  }, ROLE);
+
+  console.log("\nStart prep (Gamemaster)");
+  await press(gm, 0, true);
+  await until("state to become prep", async () => (await moduleState(gm)) === "prep");
+  let states = await userStates(gm);
+  check("player is locked, real role saved over the forged flag", same(states["player"], { role: ROLE.NONE, saved: ROLE.PLAYER }), JSON.stringify(states["player"]));
+  check("trusted player is locked, role saved", same(states["trusted"], { role: ROLE.NONE, saved: ROLE.TRUSTED }), JSON.stringify(states["trusted"]));
+  check("assistant GM is untouched", same(states["assistant"], { role: ROLE.ASSISTANT, saved: null }), JSON.stringify(states["assistant"]));
+  check("gamemaster is untouched", same(states["Gamemaster"], { role: ROLE.GAMEMASTER, saved: null }), JSON.stringify(states["Gamemaster"]));
+  check("banned user is untouched", same(states["banned"], { role: ROLE.NONE, saved: null }), JSON.stringify(states["banned"]));
+  check("state file says prep", (await stateFile()) === "prep", String(await stateFile()));
+
+  const kickedMs = await until("the connected player to be sent to the join screen", () =>
+    player.eval(() => location.pathname.endsWith("/join")),
+  );
+  check("connected player is returned to the join screen by Foundry", true, `${kickedMs} ms`);
+
+  await submitJoin(player, `${TAG}player`);
+  await sleep(3000);
+  const refused = await player.eval(() => ({
+    status: (globalThis as unknown as LiveGlobals).backstageJoinStatus ?? 0,
+    ready: (globalThis as unknown as LiveGlobals).game?.ready === true,
+    path: location.pathname,
+  }));
+  check("server refuses the player's login with 401", refused.status === 401 && !refused.ready, JSON.stringify(refused));
+  await shot(player, "2-prep-player-refused");
+
+  await gm.eval(() => {
+    const live = globalThis as unknown as LiveGlobals;
+    void new live.foundry.applications.sidebar.apps.InvitationLinks().render({ force: true });
+  });
+  await until("the notice in Invitation Links", () =>
+    gm.eval(() => document.querySelector('.backstage[data-host="invitations"] .backstage-notice') !== null),
+  );
+  check("prep notice shows in Invitation Links", true);
+  check(
+    "prep notice shows in the Players list",
+    await gm.eval(() => document.querySelector('.backstage[data-host="players"] .backstage-notice') !== null),
+  );
+  check(
+    "prep notice shows in the Settings sidebar",
+    await gm.eval(() => document.querySelector('.backstage[data-host="settings"] .backstage-notice') !== null),
+  );
+  await shot(gm, "3-prep-gm");
+  await gm.eval(() => {
+    document.querySelector<HTMLElement>('#invitation-links [data-action="close"]')?.click();
+  });
+
+  console.log("\nDuring prep");
+  await gm.eval(async (tag: string, role: typeof ROLE) => {
+    const game = (globalThis as unknown as LiveGlobals).game;
+    await game?.users.documentClass.create({ name: `${tag}late`, role: role.PLAYER });
+    await game?.users.getName(`${tag}changed`)?.update({ role: role.PLAYER });
+  }, TAG, ROLE);
+  await until("the lock-more button", async () => (await settingsButtons(gm)).length === 2);
+  const during = await settingsButtons(gm);
+  check("a second button offers to lock the 2 users who can log in again", during.length === 2 && (during[0] ?? "").includes("2"), during.join(" | "));
+  await shot(gm, "4-prep-lock-more");
+  // Lock only the late user: put the hand-changed one back to what a GM would leave it as, after the press.
+  await gm.eval(async (tag: string, role: typeof ROLE) => {
+    await (globalThis as unknown as LiveGlobals).game?.users.getName(`${tag}changed`)?.update({ role: role.ASSISTANT });
+  }, TAG, ROLE);
+  await until("the count to drop to 1", async () => ((await settingsButtons(gm))[0] ?? "").includes("1"));
+  await press(gm, 0, true);
+  await until("the late user to be locked", async () => (await userStates(gm))["late"]?.role === ROLE.NONE);
+  states = await userStates(gm);
+  check("user created during prep is locked by lock-more", same(states["late"], { role: ROLE.NONE, saved: ROLE.PLAYER }), JSON.stringify(states["late"]));
+  check("lock-more does not disturb roles saved earlier", same(states["trusted"], { role: ROLE.NONE, saved: ROLE.TRUSTED }), JSON.stringify(states["trusted"]));
+
+  console.log("\nOpen (Gamemaster)");
+  const buttons = await settingsButtons(gm);
+  await press(gm, buttons.length - 1, false);
+  await until("state to become open", async () => (await moduleState(gm)) === "open");
+  await until("flags to clear", async () => Object.values(await userStates(gm)).every((state) => state.saved === null));
+  states = await userStates(gm);
+  check("player is restored", same(states["player"], { role: ROLE.PLAYER, saved: null }), JSON.stringify(states["player"]));
+  check("trusted player is restored", same(states["trusted"], { role: ROLE.TRUSTED, saved: null }), JSON.stringify(states["trusted"]));
+  check("late user is restored", same(states["late"], { role: ROLE.PLAYER, saved: null }), JSON.stringify(states["late"]));
+  check("role changed by hand during prep is kept, flag cleared", same(states["changed"], { role: ROLE.ASSISTANT, saved: null }), JSON.stringify(states["changed"]));
+  check("banned user is still banned", same(states["banned"], { role: ROLE.NONE, saved: null }), JSON.stringify(states["banned"]));
+  check("state file says open", (await stateFile()) === "open", String(await stateFile()));
+  check("no prep notice remains", await gm.eval(() => document.querySelector(".backstage-notice") === null));
+
+  // Foundry issue #13161: a user who was kicked could not rejoin for minutes. Rejoin at once.
+  try {
+    const rejoinMs = await join_(player, `${TAG}player`);
+    check("kicked player can rejoin right after opening", true, `${rejoinMs} ms`);
+  } catch (error) {
+    check("kicked player can rejoin right after opening", false, error instanceof Error ? error.message : String(error));
+  }
+
+  console.log("\nAssistant GM");
+  await gm.eval(async (tag: string, role: typeof ROLE) => {
+    await (globalThis as unknown as LiveGlobals).game?.users.getName(`${tag}changed`)?.update({ role: role.TRUSTED });
+  }, TAG, ROLE);
+  const assistant = await browser.newPage();
+  await join_(assistant, `${TAG}assistant`);
+  check("assistant GM sees the button", (await settingsButtons(assistant)).length === 1);
+  await press(assistant, 0, true);
+  await until("state to become prep", async () => (await moduleState(assistant)) === "prep");
+  states = await userStates(gm);
+  check("assistant GM can start prep", states["player"]?.role === ROLE.NONE && states["trusted"]?.role === ROLE.NONE, JSON.stringify(states));
+  check("the other GM's screen follows", (await settingsButtons(gm)).length === 1 && (await moduleState(gm)) === "prep");
+  check("state file says prep", (await stateFile()) === "prep", String(await stateFile()));
+  await press(assistant, (await settingsButtons(assistant)).length - 1, false);
+  await until("state to become open", async () => (await moduleState(assistant)) === "open");
+  await until("flags to clear", async () => Object.values(await userStates(gm)).every((state) => state.saved === null));
+  states = await userStates(gm);
+  check("assistant GM can open", states["player"]?.role === ROLE.PLAYER && states["trusted"]?.role === ROLE.TRUSTED, JSON.stringify(states));
+
+  await cleanup(gm);
+}
+
+/** Leave the world open and without test users, whatever state a run stopped in. */
+async function cleanup(gm: Page): Promise<void> {
+  await gm.eval(async (tag: string) => {
+    const game = (globalThis as unknown as LiveGlobals).game;
+    if (!game) return;
+    const ids = game.users.contents.filter((user) => user.name.startsWith(tag)).map((user) => user.id);
+    if (ids.length > 0) await game.users.documentClass.deleteDocuments(ids);
+    if (game.modules.get("backstage")?.active === true) await game.settings.set("backstage", "state", "open");
+  }, TAG);
+}
+
+/* -------------------------------------------- */
+/*  Main                                        */
+/* -------------------------------------------- */
+
+const release = preflight();
+if (process.env["SKIP_BUILD"] !== "1") {
+  const built = spawnSync("npm", ["run", "build"], { cwd: REPO, encoding: "utf8" });
+  if (built.status !== 0) fail(`Build failed:\n${built.stdout}${built.stderr}`);
+}
+ensureFixtures(release);
+
+console.log(`Starting Foundry ${release.generation}.${release.build} at ${ORIGIN} (world ${WORLD})`);
+const foundryProcess = await startFoundry();
+let browser: Browser | undefined;
+try {
+  browser = await launchBrowser(CDP_PORT);
+  await scenario(browser);
+} catch (error) {
+  check("the run completed", false, error instanceof Error ? error.message : String(error));
+} finally {
+  await browser?.close();
+  foundryProcess.kill();
+}
+
+const failed = results.filter((result) => !result.ok);
+console.log(`\n${"─".repeat(60)}`);
+if (failed.length > 0) {
+  console.error(`Live verification FAILED: ${results.length - failed.length}/${results.length} passed`);
+  for (const result of failed) console.error(`  - ${result.name}: ${result.detail}`);
+  process.exit(1);
+}
+console.log(`Live verification passed: ${results.length} checks on Foundry ${release.generation}.${release.build}`);
+console.log(`Screenshots: ${SHOTS}`);

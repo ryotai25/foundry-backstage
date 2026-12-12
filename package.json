@@ -9,9 +9,10 @@
     "node": ">=24"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json",
-    "test": "node --test \"test/**/*.test.ts\"",
+    "test": "node --test \"tests/unit/**/*.test.ts\"",
+    "verify:live": "node --env-file-if-exists=.env tests/live/run.ts",
     "lint": "eslint .",
     "check": "npm run typecheck && npm run lint && npm test && npm run build"
   },

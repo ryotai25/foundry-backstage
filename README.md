@@ -16,8 +16,9 @@ it does for a banned user.
 
 ## Use
 
-Enable the module. Assistant GMs and Gamemasters get a button at the bottom of
-the Players list:
+Enable the module. Assistant GMs and Gamemasters get a button in two places:
+under **Invitation Links** in the Game Access section of the Settings sidebar,
+and at the bottom of the Players list.
 
 | Button | What it does |
 | --- | --- |
@@ -25,7 +26,8 @@ the Players list:
 | **Open to players** | Gives everyone their role back. |
 | **Lock N more** | Shown during prep when someone can log in again (a user created, or unlocked by hand, since prep started). |
 
-While the world is in prep, the Players list shows a notice to GMs.
+While the world is in prep, GMs see a notice in both places and in the
+Invitation Links window, since the links shown there will not let a player in.
 
 Players who are connected when prep starts are returned to the login screen by
 Foundry itself.
@@ -98,13 +100,42 @@ npm run check   # typecheck, lint, test, build
 ```
 
 - `src/core.ts` holds the decisions (who to lock, whose role to restore) as pure
-  functions, tested in `test/` with Node's built-in test runner.
+  functions.
 - `src/module.ts` connects them to Foundry.
 - `types/foundry.d.ts` declares the handful of Foundry APIs the module calls.
+- `tests/unit/` runs under Node's built-in test runner; `tests/live/` is the
+  live verification below.
 - `npm run build` compiles to `dist/` with `tsc`; there is no bundler.
 
 To try it locally, link this folder into your Foundry data directory as
 `Data/modules/backstage` after building.
+
+### Live verification
+
+```sh
+cp .env.example .env   # then point it at a Foundry install and a dev data path
+npm run verify:live
+```
+
+This starts a real Foundry server, logs in several users with headless Chrome,
+and checks what unit tests cannot: that the server answers a locked-out player
+with 401, that connected players are sent to the join screen, that an Assistant
+GM can switch, and that the controls render. It creates and uses its own world
+(`backstage-test`) and writes screenshots to `tests/live/shots/`. It needs a
+licensed Foundry and Chrome, so it does not run in CI. To check another Foundry
+generation, override the variables for one run:
+
+```sh
+FOUNDRY_APP=/path/to/v13/code FVTT_DATA_PATH=/path/to/v13-data FVTT_PORT=30013 npm run verify:live
+```
+
+### Releasing
+
+Publish a GitHub Release whose tag is the version (`1.2.3` or `v1.2.3`). The
+release workflow stamps that version into `module.json`, builds, and attaches
+`module.json` and `backstage.zip`. No file needs editing beforehand. The
+manifest URL to install from is then
+`https://github.com/<owner>/<repo>/releases/latest/download/module.json`.
 
 ## License
 
@@ -123,8 +154,9 @@ GM が準備している間、プレイヤーをワールドに入れないよ�
 
 ### 使い方
 
-module を有効にすると、アシスタント GM とゲームマスターには、プレイヤー一覧の
-下にボタンが出ます。
+module を有効にすると、アシスタント GM とゲームマスターには、設定サイドバーの
+「アクセス」欄(招待リンクの下)と、プレイヤー一覧の下の 2 か所にボタンが出ます。
+準備中は、その 2 か所と招待リンクの窓に表示が出ます。
 
 - **準備中にする**: アシスタント GM 未満の全員を締め出します(確認あり)
 - **開放する**: 全員のロールを元に戻します

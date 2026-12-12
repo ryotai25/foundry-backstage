@@ -72,14 +72,19 @@ interface FoundryNotifications {
 
 interface FoundryUI {
   readonly notifications: FoundryNotifications;
-  /** Undefined until the UI has been set up. */
-  readonly players?: { render(): unknown };
 }
 
 interface FoundryHooks {
   once(hook: "init" | "ready", fn: () => void): number;
-  /** `Players` is an ApplicationV2 in v13 and v14, so `element` is a plain HTMLElement. */
-  on(hook: "renderPlayers", fn: (app: unknown, element: HTMLElement) => void): number;
+  /**
+   * Render hooks of ApplicationV2 classes. `Settings` (the sidebar tab),
+   * `InvitationLinks` and `Players` are all ApplicationV2 in v13 and v14, so
+   * `element` is a plain HTMLElement.
+   */
+  on(
+    hook: "renderSettings" | "renderInvitationLinks" | "renderPlayers",
+    fn: (app: unknown, element: HTMLElement) => void,
+  ): number;
 }
 
 interface FoundryFilePicker {

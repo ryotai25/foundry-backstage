@@ -22,7 +22,7 @@ export default tseslint.config(
   },
   {
     // node:test returns promises from describe/it that the runner itself tracks.
-    files: ["test/**/*.ts"],
+    files: ["tests/**/*.ts"],
     rules: {
       "@typescript-eslint/no-floating-promises": [
         "error",
