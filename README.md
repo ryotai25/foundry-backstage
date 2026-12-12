@@ -8,7 +8,7 @@ overlay over the canvas or ask the player's browser to log itself out: while a
 world is in prep, the server answers a player's login with an error, exactly as
 it does for a banned user.
 
-- Foundry VTT v13 and v14
+- Foundry VTT v14
 - No dependencies, no sockets, no network requests
 - English and Japanese
 
@@ -17,30 +17,25 @@ it does for a banned user.
 ## Use
 
 Enable the module. Backstage adds no window or menu entry of its own. Assistant
-GMs and Gamemasters get one more row at the bottom of the **Invitation Links**
-window (Settings sidebar → Game Access), showing whether players can log in,
-with the switch next to it.
+Gamemasters and Gamemasters get one more row at the bottom of the **Invitation
+Links** window (Settings sidebar → Game Access): a **Prep** checkbox.
 
-| Button | What it does |
-| --- | --- |
-| **Start Prep** | Every user below Assistant Gamemaster becomes unable to log in. Asks for confirmation first. |
-| **End Prep** | Everyone gets their role back and can log in again. |
+- Tick it, confirm, and every user below Assistant Gamemaster loses access to
+  the World. Players who are connected are returned to the login screen by
+  Foundry itself.
+- Untick it and everyone gets their role back.
 
-The Players list carries the same switch when it is expanded. Collapsed, as it
-is during play, it shows nothing while the world is open and a small "Prep"
-badge during prep.
-
-Players who are connected when prep starts are returned to the login screen by
-Foundry itself.
+The Players list carries the same checkbox when it is expanded. Collapsed, as it
+is during play, it shows nothing while the world is open and "Prep" during prep.
 
 ## How it works
 
 Foundry refuses to let a user with the role **None** join a world. Backstage
 uses that and nothing else.
 
-**Start Prep** sets the role of every Player and Trusted Player to None, and
+Ticking **Prep** sets the role of every Player and Trusted Player to None, and
 remembers the previous role in a flag on that user (`flags.backstage.savedRole`).
-**End Prep** sets the remembered role back and removes the flag.
+Unticking it sets the remembered role back and removes the flag.
 
 Rules it follows:
 
@@ -75,8 +70,7 @@ unknown value as "not open". The file does not exist until the first switch.
 
 It is there for tooling that reads the data directory while the world is not
 running (a reverse proxy that shows a "back soon" page, for example). If you do
-not need it, turn off **Write state file** in the module settings. Failing to
-write the file never stops a switch.
+never stops a switch.
 
 Note that Foundry serves the world folder over HTTP, so the file is readable by
 anyone who can reach your server. It contains nothing beyond what is shown above.
@@ -86,7 +80,7 @@ anyone who can reach your server. It contains nothing beyond what is shown above
 - **If you disable or uninstall the module during prep, players stay locked
   out.** Open the world first. To recover without the module, set the roles
   back by hand in User Management.
-- Users created during Prep can log in. To include them, end Prep and start it
+- Users created during Prep can log in. To include them, untick Prep and tick it
   again.
 - Backstage edits user roles, so the person pressing the button needs to be
   allowed to do that. Gamemasters always are; Assistant Gamemasters are by default.
@@ -124,12 +118,11 @@ and checks what unit tests cannot: that the server answers a locked-out player
 with 401, that connected players are sent to the join screen, that an Assistant
 GM can switch, and that the controls render. It creates and uses its own world
 (`backstage-test`) and writes screenshots to `tests/live/shots/`. It needs a
-licensed Foundry and Chrome, so it does not run in CI. To check another Foundry
-generation, override the variables for one run:
+licensed Foundry and Chrome, so it does not run in CI.
 
-```sh
-FOUNDRY_APP=/path/to/v13/code FVTT_DATA_PATH=/path/to/v13-data FVTT_PORT=30013 npm run verify:live
-```
+`LIVE_LANG=ja npm run verify:live` runs it in Japanese, with the core
+translation module switched on if it is installed. Every run rewrites
+`tests/live/shots/index.html`, one page with all screenshots.
 
 ### Releasing
 
@@ -148,7 +141,7 @@ manifest URL to install from is then
 ## 日本語
 
 GM が準備している間、プレイヤーをワールドに入れないようにする module です。
-ボタン 1 つで元に戻せます。
+チェック 1 つで切り替えられます。
 
 ログインを止めるのは Foundry のサーバーです。画面に覆いをかぶせる方式でも、
 プレイヤーのブラウザに自分でログアウトさせる方式でもありません。準備中は、
@@ -158,12 +151,14 @@ GM が準備している間、プレイヤーをワールドに入れないよ�
 
 独自の窓やメニューは足しません。module を有効にすると、アシスタント GM と
 ゲームマスターには、招待リンクの窓(設定サイドバー → アクセス)のいちばん下に
-1 行増え、プレイヤーがログインできるかどうかの表示と切り替えのボタンが出ます。
-プレイヤー一覧を展開したときにも同じ切り替えのボタンが出ます。畳んだ状態では、
-開放中は何も出ず、準備中だけ小さく「準備中」と出ます。
+1 行増え、「準備中」のチェックボックスが出ます。
 
-- **準備中にする**: アシスタントGM未満の全員がログインできなくなります(確認あり)
-- **準備中を解除**: 全員の役割を元に戻し、ログインできるようにします
+- チェックを入れて確認に答えると、アシスタントGM未満の全員がこのワールドに
+  アクセスできなくなります
+- チェックを外すと、全員の役割が元に戻ります
+
+プレイヤー一覧を展開したときにも同じチェックボックスが出ます。畳んだ状態では、
+開放中は何も出ず、準備中だけ「準備中」と出ます。
 
 ### 仕組み
 
@@ -181,4 +176,4 @@ Foundry はロールが「なし」のユーザーをワールドに入れませ
   先に開放してください。module なしで戻すには、ユーザー管理でロールを手で
   設定します
 - 切り替えのたびに、状態を `Data/worlds/<ワールド ID>/backstage.json` に
-  書き出します。不要なら module の設定でオフにできます
+  書き出します

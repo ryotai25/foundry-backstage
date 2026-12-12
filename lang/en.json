@@ -1,32 +1,6 @@
 {
   "BACKSTAGE": {
-    "Button": {
-      "Prep": "Start Prep",
-      "Open": "End Prep"
-    },
-    "State": {
-      "open": "Players: Open",
-      "prep": "Players: Prep"
-    },
-    "Status": {
-      "Prep": "Prep: Players cannot access this World.",
-      "PrepShort": "Prep"
-    },
-    "Confirm": {
-      "Title": "Start Prep",
-      "Content": "Players will be unable to access this World. Connected Players are disconnected. Are you sure?"
-    },
-    "Notify": {
-      "Prep": "Prep started. Players cannot access this World.",
-      "Open": "Prep ended. Players can access this World again.",
-      "InvalidSaved": "Some users had an unusable saved role and still have the None role. Set their User Role in User Management.",
-      "Failed": "Backstage could not switch. Nothing was recorded; see the console (F12) for details."
-    },
-    "Settings": {
-      "Export": {
-        "Name": "Write State File",
-        "Hint": "On every switch, write the current state to backstage.json in this World's folder, so that tools reading the data directory can see it while the World is not running."
-      }
-    }
+    "Prep": "Prep",
+    "PrepHint": "While in Prep, Players cannot access this World."
   }
 }

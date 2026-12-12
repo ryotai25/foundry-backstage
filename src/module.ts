@@ -13,14 +13,19 @@ import {
 } from "./core.ts";
 
 const SETTING_STATE = "state";
-const SETTING_EXPORT = "exportStateFile";
+
+/**
+ * The module's whole vocabulary: the name of the state, and one sentence saying
+ * what it does. Everything else on screen is a checkbox, an icon, or Foundry's
+ * own wording.
+ */
+const TEXT_NAME = "BACKSTAGE.Prep";
+const TEXT_HINT = "BACKSTAGE.PrepHint";
+/** Foundry's own "Are You Sure?". */
+const TEXT_CONFIRM = "COMMON.AreYouSure";
 
 /** True while a switch is running on this client, so a second click cannot overlap it. */
 let busy = false;
-
-function t(key: string): string {
-  return game.i18n.localize(`BACKSTAGE.${key}`);
-}
 
 function currentState(): BackstageState {
   return parseState(game.settings.get(MODULE_ID, SETTING_STATE));
@@ -46,15 +51,14 @@ function snapshots(): UserSnapshot[] {
  */
 async function lock(): Promise<void> {
   const plan = planPrep(snapshots());
-  if (plan.lock.length > 0) {
-    await game.users.documentClass.updateDocuments(
-      plan.lock.map((entry) => ({
-        _id: entry.id,
-        role: USER_ROLES.NONE,
-        flags: { [MODULE_ID]: { [SAVED_ROLE_FLAG]: entry.savedRole } },
-      })),
-    );
-  }
+  if (plan.lock.length === 0) return;
+  await game.users.documentClass.updateDocuments(
+    plan.lock.map((entry) => ({
+      _id: entry.id,
+      role: USER_ROLES.NONE,
+      flags: { [MODULE_ID]: { [SAVED_ROLE_FLAG]: entry.savedRole } },
+    })),
+  );
 }
 
 /** Give the remembered roles back, then drop the flags. */
@@ -66,8 +70,7 @@ async function unlock(): Promise<void> {
     );
   }
   if (plan.invalid.length > 0) {
-    console.warn(`${MODULE_ID} | Ignored a saved role that is not Player or Trusted for:`, plan.invalid);
-    ui.notifications.warn(t("Notify.InvalidSaved"));
+    console.warn(`${MODULE_ID} | Ignored a saved role that is not Player or Trusted; these users keep the role None:`, plan.invalid);
   }
   // A role change replaces the User instance in the collection, so look each one up again.
   // A flag that fails to clear is harmless: it is stale, and the next prep overwrites it.
@@ -86,7 +89,6 @@ async function unlock(): Promise<void> {
  * directory while the world is not running. Never fails the switch.
  */
 async function exportStateFile(state: BackstageState): Promise<void> {
-  if (game.settings.get(MODULE_ID, SETTING_EXPORT) !== true) return;
   if (game.user?.can("FILES_UPLOAD") !== true) {
     console.warn(`${MODULE_ID} | Skipped ${STATE_FILE_NAME}: this user may not upload files.`);
     return;
@@ -110,37 +112,40 @@ async function exportStateFile(state: BackstageState): Promise<void> {
 }
 
 async function confirmPrep(): Promise<boolean> {
-  const paragraph = document.createElement("p");
-  paragraph.textContent = t("Confirm.Content");
+  const content = document.createElement("div");
+  for (const key of [TEXT_HINT, TEXT_CONFIRM]) {
+    const paragraph = document.createElement("p");
+    paragraph.textContent = game.i18n.localize(key);
+    content.append(paragraph);
+  }
   const answer = await foundry.applications.api.DialogV2.confirm({
-    window: { title: t("Confirm.Title") },
-    content: paragraph.outerHTML,
+    window: { title: game.i18n.localize(TEXT_NAME) },
+    content: content.innerHTML,
     rejectClose: false,
   });
   return answer === true;
 }
 
 async function switchTo(target: BackstageState): Promise<void> {
-  if (busy || game.user?.isGM !== true) return;
+  if (busy || game.user?.isGM !== true || target === currentState()) return;
   busy = true;
   refresh();
   try {
     if (target === "prep") {
       if (!(await confirmPrep())) return;
       await lock();
-      await game.settings.set(MODULE_ID, SETTING_STATE, target);
-      ui.notifications.info(t("Notify.Prep"));
     } else {
       await unlock();
-      await game.settings.set(MODULE_ID, SETTING_STATE, target);
-      ui.notifications.info(t("Notify.Open"));
     }
+    await game.settings.set(MODULE_ID, SETTING_STATE, target);
     await exportStateFile(target);
   } catch (error) {
     console.error(`${MODULE_ID} | Switching to "${target}" failed:`, error);
-    ui.notifications.error(t("Notify.Failed"));
+    // Shown as text: notifications escape their message.
+    ui.notifications.error(`Backstage: ${error instanceof Error ? error.message : String(error)}`);
   } finally {
     busy = false;
+    // Also puts a checkbox back if the switch was declined or failed.
     refresh();
   }
 }
@@ -153,10 +158,10 @@ async function switchTo(target: BackstageState): Promise<void> {
  * Where Backstage shows itself, all GM-only. It adds no window or menu entry of
  * its own:
  * - `invitations`: the Invitation Links window, where a GM already looks to let
- *   people in. One more row in the form: the state, and the switch.
+ *   people in. One more row in the form: a checkbox named after the state.
  * - `players`: the Players list. Collapsed, as it is during play, it shows
- *   nothing while open and a one-word badge during prep. Expanded, it shows the
- *   switch, so the state can be changed without opening that window.
+ *   nothing while open and the state's name during prep. Expanded, it shows the
+ *   same checkbox, so the state can be changed without opening that window.
  */
 type HostKind = "invitations" | "players";
 
@@ -172,60 +177,57 @@ function icon(name: string): HTMLElement {
   return glyph;
 }
 
-/** A text-only button: the lock icon belongs to the state, and a second one beside it reads as a second state. */
-function button(label: string, target: BackstageState): HTMLButtonElement {
-  const element = document.createElement("button");
-  element.type = "button";
-  element.disabled = busy;
-  element.textContent = label;
-  element.addEventListener("click", () => void switchTo(target));
-  return element;
+function checkbox(state: BackstageState): HTMLInputElement {
+  const input = document.createElement("input");
+  input.type = "checkbox";
+  input.checked = state === "prep";
+  input.disabled = busy;
+  input.addEventListener("change", () => void switchTo(input.checked ? "prep" : "open"));
+  return input;
 }
 
-/** A row shaped like the window's own "Local Network" and "Internet" rows. */
+/** A row shaped like the window's own "Local Network" and "Internet" rows, with a hint as core forms have. */
 function invitationRow(state: BackstageState): HTMLElement {
   const row = document.createElement("div");
   row.className = `form-group ${CLASS_ROOT}`;
 
-  // The label is the state itself: "Players: prep" needs no separate field.
+  const input = checkbox(state);
+  input.id = "backstage-prep";
   const label = document.createElement("label");
-  label.className = "backstage-state";
-  label.append(icon(state === "prep" ? "fa-lock" : "fa-lock-open"), ` ${t(`State.${state}`)}`);
+  label.htmlFor = input.id;
+  label.append(icon(state === "prep" ? "fa-lock" : "fa-lock-open"), ` ${game.i18n.localize(TEXT_NAME)}`);
 
   const fields = document.createElement("div");
   fields.className = "form-fields";
-  fields.append(state === "prep" ? button(t("Button.Open"), "open") : button(t("Button.Prep"), "prep"));
-  row.append(label, fields);
+  fields.append(input);
+
+  const hint = document.createElement("p");
+  hint.className = "hint";
+  hint.textContent = game.i18n.localize(TEXT_HINT);
+
+  row.append(label, fields, hint);
   return row;
 }
 
 /**
- * Collapsed, the list shows a one-word badge during prep and nothing otherwise.
- * Expanded, it shows the switch. Which of the two is visible is decided by the
- * stylesheet from the list's own `expanded` class, so expanding needs no redraw.
+ * One label holding the checkbox and the state's name. The stylesheet decides
+ * from the list's own `expanded` class what of it shows, so expanding needs no
+ * redraw.
  */
-function playersControls(state: BackstageState): HTMLElement {
-  const root = document.createElement("div");
-  root.className = CLASS_ROOT;
-  if (state === "prep") {
-    const badge = document.createElement("p");
-    badge.className = "backstage-badge";
-    badge.append(icon("fa-lock"), ` ${t("Status.PrepShort")}`);
-    // `data-tooltip-text` is shown as plain text by Foundry, never parsed as HTML.
-    badge.dataset["tooltipText"] = t("Status.Prep");
-    root.append(badge);
-  }
-  const toggle = state === "prep" ? button(t("Button.Open"), "open") : button(t("Button.Prep"), "prep");
-  toggle.classList.add("backstage-switch");
-  root.append(toggle);
-  return root;
+function playersControl(state: BackstageState): HTMLElement {
+  const label = document.createElement("label");
+  label.className = CLASS_ROOT;
+  // `data-tooltip-text` is shown as plain text by Foundry, never parsed as HTML.
+  label.dataset["tooltipText"] = game.i18n.localize(TEXT_HINT);
+  label.append(checkbox(state));
+  if (state === "prep") label.append(icon("fa-lock"));
+  label.append(` ${game.i18n.localize(TEXT_NAME)}`);
+  return label;
 }
 
 /** Build what one host shows. DOM calls only: no string reaches the page as HTML. */
 function build(kind: HostKind, state: BackstageState): HTMLElement {
-  let content: HTMLElement;
-  if (kind === "invitations") content = invitationRow(state);
-  else content = playersControls(state);
+  const content = kind === "invitations" ? invitationRow(state) : playersControl(state);
   content.dataset["state"] = state;
   content.dataset["host"] = kind;
   return content;
@@ -274,14 +276,6 @@ Hooks.once("init", () => {
     default: DEFAULT_STATE,
     onChange: refresh,
   });
-  game.settings.register<boolean>(MODULE_ID, SETTING_EXPORT, {
-    name: "BACKSTAGE.Settings.Export.Name",
-    hint: "BACKSTAGE.Settings.Export.Hint",
-    scope: "world",
-    config: true,
-    type: Boolean,
-    default: true,
-  });
 });
 
 Hooks.on("renderInvitationLinks", (_app, element) => {
@@ -289,5 +283,4 @@ Hooks.on("renderInvitationLinks", (_app, element) => {
 });
 Hooks.on("renderPlayers", (_app, element) => {
   attach("players", element);
-  refresh();
 });

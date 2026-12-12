@@ -1,46 +1,24 @@
-/* Invitation Links: a row like the window's own. The label states who can log in; the switch sits where the other rows have a field. */
-.backstage > label.backstage-state {
-  white-space: nowrap;
-}
-
-.backstage[data-state="prep"] > label.backstage-state {
+/* Invitation Links: a row like the window's own. Tinted during prep. */
+.backstage[data-host="invitations"][data-state="prep"] > label {
   color: var(--color-level-warning, #ee9b3a);
-}
-
-.backstage .form-fields {
-  flex-wrap: nowrap;
-  justify-content: flex-end;
-}
-
-.backstage .form-fields > button {
-  flex: none;
-  width: auto;
-  white-space: nowrap;
 }
 
 /* Players list. The list ignores the pointer outside its rows, hence pointer-events. */
-#players .backstage > * {
+#players label.backstage {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   margin: 4px 0 0;
+  font-size: var(--font-size-13, 0.8125rem);
   pointer-events: all;
 }
 
-/* Collapsed: a one-word badge during prep, nothing otherwise. */
-#players .backstage-badge {
+#players label.backstage[data-state="prep"] {
   color: var(--color-level-warning, #ee9b3a);
-  font-size: var(--font-size-13, 0.8125rem);
 }
 
-#players.expanded .backstage-badge,
-#players:not(.expanded) .backstage-switch {
+/* Collapsed: the state's name during prep, nothing otherwise, and no checkbox either way. */
+#players:not(.expanded) label.backstage[data-state="open"],
+#players:not(.expanded) label.backstage > input {
   display: none;
-}
-
-/* Expanded: the switch, tinted during prep. */
-#players .backstage-switch {
-  width: 100%;
-}
-
-#players .backstage[data-state="prep"] .backstage-switch {
-  border-color: var(--color-level-warning, #ee9b3a);
-  color: var(--color-level-warning, #ee9b3a);
 }

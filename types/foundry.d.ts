@@ -1,8 +1,8 @@
 /**
  * The slice of the Foundry VTT client API that Backstage uses, checked against
- * the v13 (13.351) and v14 (14.366) sources. Hand-written on purpose: the module
- * touches about a dozen members, supports two generations at once, and a full
- * type package would be a larger dependency than the module itself.
+ * the v14 (14.366) source. Hand-written on purpose: the module
+ * touches about a dozen members, and a full type package would be a larger
+ * dependency than the module itself.
  *
  * Everything here is a global script declaration (no imports or exports).
  */
@@ -35,11 +35,9 @@ interface FoundryUsers {
 }
 
 interface FoundrySettingConfig<T> {
-  readonly name?: string;
-  readonly hint?: string;
   readonly scope: "world" | "client";
   readonly config: boolean;
-  readonly type: StringConstructor | BooleanConstructor | NumberConstructor;
+  readonly type: StringConstructor;
   readonly default: T;
   readonly onChange?: (value: unknown) => void;
 }
@@ -64,8 +62,7 @@ interface FoundryGame {
 }
 
 interface FoundryNotifications {
-  info(message: string): unknown;
-  warn(message: string): unknown;
+  /** The message is escaped before display. */
   error(message: string): unknown;
 }
 
@@ -76,8 +73,7 @@ interface FoundryUI {
 interface FoundryHooks {
   once(hook: "init" | "ready", fn: () => void): number;
   /**
-   * Render hooks of ApplicationV2 classes. `InvitationLinks` and `Players` are
-   * both ApplicationV2 in v13 and v14, so `element` is a plain HTMLElement.
+   * Render hooks of ApplicationV2 classes: `element` is a plain HTMLElement.
    */
   on(
     hook: "renderInvitationLinks" | "renderPlayers",

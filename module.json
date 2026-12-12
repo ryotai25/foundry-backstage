@@ -3,15 +3,31 @@
   "title": "Backstage",
   "description": "Keep players out of the world while the GM prepares. The Foundry server itself refuses their login; nothing is merely hidden behind an overlay.",
   "version": "0.1.0",
-  "authors": [{ "name": "Ryotai" }],
+  "authors": [
+    {
+      "name": "Ryotai"
+    }
+  ],
   "compatibility": {
-    "minimum": "13",
+    "minimum": "14",
     "verified": "14"
   },
-  "esmodules": ["dist/module.js"],
-  "styles": ["styles/backstage.css"],
+  "esmodules": [
+    "dist/module.js"
+  ],
+  "styles": [
+    "styles/backstage.css"
+  ],
   "languages": [
-    { "lang": "en", "name": "English", "path": "lang/en.json" },
-    { "lang": "ja", "name": "日本語", "path": "lang/ja.json" }
+    {
+      "lang": "en",
+      "name": "English",
+      "path": "lang/en.json"
+    },
+    {
+      "lang": "ja",
+      "name": "日本語",
+      "path": "lang/ja.json"
+    }
   ]
 }
