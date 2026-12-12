@@ -50,6 +50,8 @@ interface FoundrySettings {
 
 interface FoundryLocalization {
   localize(stringId: string): string;
+  /** Fills `{name}` placeholders. The result is plain text, not escaped. */
+  format(stringId: string, data: Readonly<Record<string, string>>): string;
 }
 
 interface FoundryGame {

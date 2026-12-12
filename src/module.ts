@@ -15,12 +15,13 @@ import {
 const SETTING_STATE = "state";
 
 /**
- * The module's whole vocabulary: the name of the state, and one sentence saying
- * what it does. Everything else on screen is a checkbox, an icon, or Foundry's
- * own wording.
+ * The module's whole vocabulary: the name of the state, one sentence saying
+ * what it does, and the warning shown before switching to it. Everything else
+ * on screen is a checkbox, an icon, or Foundry's own wording.
  */
 const TEXT_NAME = "BACKSTAGE.Prep";
 const TEXT_HINT = "BACKSTAGE.PrepHint";
+const TEXT_WARNING = "BACKSTAGE.PrepWarning";
 /** Foundry's own "Are You Sure?". */
 const TEXT_CONFIRM = "COMMON.AreYouSure";
 
@@ -111,16 +112,17 @@ async function exportStateFile(state: BackstageState): Promise<void> {
   }
 }
 
+/**
+ * The warning comes from this module and the closing question from Foundry.
+ * Where the question goes is the translation's choice: it is a `{question}`
+ * placeholder in the warning.
+ */
 async function confirmPrep(): Promise<boolean> {
-  const content = document.createElement("div");
-  for (const key of [TEXT_HINT, TEXT_CONFIRM]) {
-    const paragraph = document.createElement("p");
-    paragraph.textContent = game.i18n.localize(key);
-    content.append(paragraph);
-  }
+  const paragraph = document.createElement("p");
+  paragraph.textContent = game.i18n.format(TEXT_WARNING, { question: game.i18n.localize(TEXT_CONFIRM) });
   const answer = await foundry.applications.api.DialogV2.confirm({
     window: { title: game.i18n.localize(TEXT_NAME) },
-    content: content.innerHTML,
+    content: paragraph.outerHTML,
     rejectClose: false,
   });
   return answer === true;
