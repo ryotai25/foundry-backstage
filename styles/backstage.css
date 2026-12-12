@@ -1,0 +1,25 @@
+#backstage-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px 6px;
+  pointer-events: all;
+}
+
+#backstage-controls .backstage-status {
+  margin: 0;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--color-level-warning-bg, #7a4a00);
+  color: var(--color-text-emphatic, #fff);
+  font-size: var(--font-size-12, 0.75rem);
+  text-align: center;
+}
+
+#backstage-controls .backstage-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+}

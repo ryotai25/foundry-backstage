@@ -1,0 +1,150 @@
+# Backstage
+
+A [Foundry VTT](https://foundryvtt.com) module that keeps players out of a world
+while the GM prepares, and lets them back in with one click.
+
+The lockout is enforced by the Foundry server. Backstage does not draw an
+overlay over the canvas or ask the player's browser to log itself out: while a
+world is in prep, the server answers a player's login with an error, exactly as
+it does for a banned user.
+
+- Foundry VTT v13 and v14
+- No dependencies, no sockets, no network requests
+- English and Japanese
+
+日本語の説明は[下](#日本語)にあります。
+
+## Use
+
+Enable the module. Assistant GMs and Gamemasters get a button at the bottom of
+the Players list:
+
+| Button | What it does |
+| --- | --- |
+| **Start prep** | Locks out every user below Assistant GM. Asks for confirmation first. |
+| **Open to players** | Gives everyone their role back. |
+| **Lock N more** | Shown during prep when someone can log in again (a user created, or unlocked by hand, since prep started). |
+
+While the world is in prep, the Players list shows a notice to GMs.
+
+Players who are connected when prep starts are returned to the login screen by
+Foundry itself.
+
+## How it works
+
+Foundry refuses to let a user with the role **None** join a world. Backstage
+uses that and nothing else.
+
+**Start prep** sets the role of every Player and Trusted Player to None, and
+remembers the previous role in a flag on that user (`flags.backstage.savedRole`).
+**Open to players** sets the remembered role back and removes the flag.
+
+Rules it follows:
+
+- Assistant GMs and Gamemasters are never changed.
+- Users whose role was already None are never changed, so someone you banned
+  stays banned after you open the world.
+- All roles are written in one batch, and the state is only recorded after the
+  server has accepted them.
+- If you change a locked user's role by hand during prep, your change wins:
+  opening only removes that user's flag.
+- A remembered role is only ever applied if it is Player or Trusted Player.
+  Users can edit flags on their own user record, so the flag is not trusted to
+  grant anything higher.
+
+## State file
+
+On every switch Backstage also writes `backstage.json` into the world's folder
+(`Data/worlds/<world id>/backstage.json`):
+
+```json
+{
+  "schema": 1,
+  "module": "backstage",
+  "world": "my-world",
+  "state": "prep",
+  "changedAt": "2026-12-13T01:02:03.000Z"
+}
+```
+
+`state` is `"open"` or `"prep"`; more values may be added later, so treat an
+unknown value as "not open". The file does not exist until the first switch.
+
+It is there for tooling that reads the data directory while the world is not
+running (a reverse proxy that shows a "back soon" page, for example). If you do
+not need it, turn off **Write state file** in the module settings. Failing to
+write the file never stops a switch.
+
+Note that Foundry serves the world folder over HTTP, so the file is readable by
+anyone who can reach your server. It contains nothing beyond what is shown above.
+
+## Things to know
+
+- **If you disable or uninstall the module during prep, players stay locked
+  out.** Open the world first. To recover without the module, set the roles
+  back by hand in User Management.
+- Users created during prep can log in until you press **Lock N more**.
+- Backstage edits user roles, so the person pressing the button needs to be
+  allowed to do that. Gamemasters always are; Assistant GMs are by default.
+
+## Development
+
+Requires Node 24 (`mise install` picks it up from `mise.toml`). Everything else
+is installed locally.
+
+```sh
+npm install
+npm run check   # typecheck, lint, test, build
+```
+
+- `src/core.ts` holds the decisions (who to lock, whose role to restore) as pure
+  functions, tested in `test/` with Node's built-in test runner.
+- `src/module.ts` connects them to Foundry.
+- `types/foundry.d.ts` declares the handful of Foundry APIs the module calls.
+- `npm run build` compiles to `dist/` with `tsc`; there is no bundler.
+
+To try it locally, link this folder into your Foundry data directory as
+`Data/modules/backstage` after building.
+
+## License
+
+[MIT](LICENSE)
+
+---
+
+## 日本語
+
+GM が準備している間、プレイヤーをワールドに入れないようにする module です。
+ボタン 1 つで元に戻せます。
+
+締め出しは Foundry のサーバーが行います。画面に覆いをかぶせる方式でも、
+プレイヤーのブラウザに自分でログアウトさせる方式でもありません。準備中は、
+プレイヤーのログインをサーバーが BAN されたユーザーと同じ扱いで断ります。
+
+### 使い方
+
+module を有効にすると、アシスタント GM とゲームマスターには、プレイヤー一覧の
+下にボタンが出ます。
+
+- **準備中にする**: アシスタント GM 未満の全員を締め出します(確認あり)
+- **開放する**: 全員のロールを元に戻します
+- **あと N 人を締め出す**: 準備中に作ったユーザーなど、ログインできる人が
+  残っているときに出ます
+
+### 仕組み
+
+Foundry はロールが「なし」のユーザーをワールドに入れません。Backstage は
+プレイヤーとトラステッドプレイヤーのロールを「なし」にし、元のロールを
+そのユーザーの flag に覚えておき、開放するときに戻します。
+
+- アシスタント GM とゲームマスターは変更しません
+- もともと「なし」だったユーザーは変更しません(開放しても BAN のままです)
+- 準備中に手でロールを変えたユーザーは、その変更を優先します
+
+### 注意
+
+- **準備中のまま module を無効にすると、プレイヤーは締め出されたままです。**
+  先に開放してください。module なしで戻すには、ユーザー管理でロールを手で
+  設定します
+- 切り替えのたびに、状態を `Data/worlds/<ワールド ID>/backstage.json` に
+  書き出します。不要なら module の設定でオフにできます

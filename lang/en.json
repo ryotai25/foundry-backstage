@@ -1,0 +1,28 @@
+{
+  "BACKSTAGE": {
+    "Button": {
+      "Prep": "Start prep",
+      "Open": "Open to players",
+      "LockMore": "Lock {count} more"
+    },
+    "Status": {
+      "Prep": "Prep: players cannot log in"
+    },
+    "Confirm": {
+      "Title": "Start prep",
+      "Content": "{count} user(s) below Assistant GM will be unable to log in until you open the world again. Anyone connected now is sent back to the login screen. Continue?"
+    },
+    "Notify": {
+      "Prep": "Prep started. Locked out {count} user(s).",
+      "Open": "The world is open. Restored {count} user(s).",
+      "InvalidSaved": "{count} user(s) had an unusable saved role and were left as None. Set their role by hand in User Management.",
+      "Failed": "Backstage could not switch. Nothing was recorded; see the console (F12) for details."
+    },
+    "Settings": {
+      "Export": {
+        "Name": "Write state file",
+        "Hint": "On every switch, write the current state to backstage.json in this world's folder, so that tools reading the data directory can see it while the world is not running."
+      }
+    }
+  }
+}
