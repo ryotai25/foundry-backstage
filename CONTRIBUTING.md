@@ -38,7 +38,11 @@ it reads naturally. To add a language, add `lang/<code>.json` and list it under
 `languages` in `module.json`.
 
 A translation needs nothing but the JSON file: no build, and no Foundry install
-to check it.
+to check it. Pull requests that only add or update a language are welcome.
+
+The maintainer cannot keep translations up to date. When the English strings
+change, the other languages stay as they are until someone sends an update;
+Foundry shows the English text for any string a language is missing.
 
 ## Building and checking
 

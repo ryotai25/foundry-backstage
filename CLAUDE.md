@@ -10,5 +10,5 @@
   stop only what it started.
 - Before adding a string, a CSS rule or a class, look in Foundry's own
   `lang/en.json`, `public/css/foundry2.css` and templates for one to use.
-- Do not push, publish a release, or submit to Foundry's package list unless
-  the maintainer asks for it.
+- Publishing a release and submitting to Foundry's package list are the
+  maintainer's to do.

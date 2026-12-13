@@ -88,9 +88,9 @@ anyone who can reach your server. It contains nothing beyond what is shown above
 
 ## Contributing
 
-Translations and improvements are welcome. [CONTRIBUTING.md](CONTRIBUTING.md)
-says how to add a language, how to build and check a change, and what the
-module tries to stay.
+Translations and improvements are welcome; a pull request that only adds a
+language is fine. [CONTRIBUTING.md](CONTRIBUTING.md) says how to add one, how to
+build and check a change, and what the module tries to stay.
 
 ## License
 
