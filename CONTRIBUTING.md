@@ -22,10 +22,9 @@ and no promise of a quick answer.
 
 ## Translating
 
-`lang/en.json` holds everything Backstage says: four strings. The rest of what
-is on screen is Foundry's own text. The two Prep Mode sentences take Foundry's
-own words as placeholders, so they follow whichever core translation a table
-has installed:
+`lang/en.json` holds everything Backstage says. The rest of what is on screen
+is Foundry's own text. The Prep Mode sentences take Foundry's own words as
+placeholders, so they follow whichever core translation a table has installed:
 
 | Placeholder  | Foundry's key        | English        |
 | ------------ | -------------------- | -------------- |
