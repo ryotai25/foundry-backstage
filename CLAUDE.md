@@ -5,7 +5,7 @@
 ## For agents
 
 - Run `npm run check` after a change. Run `npm run verify:live` (English) when
-  behaviour or the interface changes; add `LIVE_LANG=ja` only when wording or
+  behaviour or the interface changes. Add `LIVE_LANG=ja` only when wording or
   looks change. It starts a Foundry server and headless Chrome on this machine:
   stop only what it started.
 - Before adding a string, a CSS rule or a class, look in Foundry's own

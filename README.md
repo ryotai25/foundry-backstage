@@ -64,7 +64,7 @@ On every switch Backstage also writes `backstage.json` into the world's folder
 }
 ```
 
-`state` is `"open"` or `"prep"`; more values may be added later, so treat an
+`state` is `"open"` or `"prep"`. More values may be added later, so treat an
 unknown value as "not open". The file does not exist until the first switch.
 
 It is there for tooling that reads the data directory while the world is not
@@ -88,7 +88,7 @@ anyone who can reach your server. It contains nothing beyond what is shown above
 
 ## Contributing
 
-Translations and improvements are welcome; a pull request that only adds a
+Translations and improvements are welcome. A pull request that only adds a
 language is fine. [CONTRIBUTING.md](CONTRIBUTING.md) says how to add one, how to
 build and check a change, and what the module tries to stay.
 
