@@ -1,12 +1,28 @@
 # Publishing a GitHub Release is the whole release procedure. The tag is the
 # version: this workflow stamps it into module.json, builds, and attaches
 # module.json and backstage.zip to the release. Nothing in the repository needs
-# editing for a release. See README, "Releasing".
+# editing for a release. See CONTRIBUTING, "Releasing".
+#
+# Last, the release is registered with Foundry's package list. That step needs
+# the secret FOUNDRY_RELEASE_TOKEN and does nothing without it. Run by hand, the
+# workflow attaches nothing and only asks Foundry (a dry run unless told not to).
 name: Release
 
 on:
   release:
     types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag of a published release
+        required: true
+      dry_run:
+        description: Only validate with Foundry, save nothing
+        type: boolean
+        default: true
+
+env:
+  TAG_NAME: ${{ github.event.release.tag_name || inputs.tag }}
 
 permissions:
   contents: write
@@ -18,7 +34,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.release.tag_name }}
+          ref: ${{ github.event.release.tag_name || github.ref }}
       - uses: actions/setup-node@v7
         with:
           node-version: 24
@@ -27,16 +43,21 @@ jobs:
       - run: npm run check
 
       - name: Stamp version and download URL into module.json
-        env:
-          TAG_NAME: ${{ github.event.release.tag_name }}
         run: node tools/stamp-manifest.ts "$TAG_NAME" "$GITHUB_REPOSITORY"
 
       # Foundry looks for module.json at the root of the archive.
       - name: Package
+        if: github.event_name == 'release'
         run: zip -rq backstage.zip module.json dist lang styles LICENSE README.md
 
       - name: Attach to the release
+        if: github.event_name == 'release'
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG_NAME: ${{ github.event.release.tag_name }}
         run: gh release upload "$TAG_NAME" module.json backstage.zip --clobber
+
+      - name: Register with Foundry's package list
+        env:
+          FOUNDRY_RELEASE_TOKEN: ${{ secrets.FOUNDRY_RELEASE_TOKEN }}
+          FOUNDRY_DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+        run: node tools/publish-to-foundry.ts "$TAG_NAME" "$GITHUB_REPOSITORY"

@@ -96,6 +96,12 @@ release workflow stamps that version into `module.json`, builds, and attaches
 manifest URL to install from is then
 `https://github.com/<owner>/<repo>/releases/latest/download/module.json`.
 
+The workflow then registers the release with Foundry's package list, if the
+repository has the secret `FOUNDRY_RELEASE_TOKEN` (the package's "Package
+Release Token" from its edit page on foundryvtt.com). Without the secret that
+step does nothing. To try it without saving anything, run the workflow by hand
+with the tag of a published release.
+
 ## Pull requests
 
 - `npm run check` passes. A translation-only pull request does not need it.
