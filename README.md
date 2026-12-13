@@ -1,12 +1,10 @@
 # Backstage
 
-A [Foundry VTT](https://foundryvtt.com) module that keeps players out of a world
-while the GM prepares, and lets them back in with one click.
+A [Foundry VTT](https://foundryvtt.com) module.
 
-The lockout is enforced by the Foundry server. Backstage does not draw an
-overlay over the canvas or ask the player's browser to log itself out: while a
-world is in prep, the server answers a player's login with an error, exactly as
-it does for a banned user.
+Keeps players out of a world while the GM prepares it. While Prep Mode is
+enabled, the Foundry server refuses players' logins. Disable it and they can
+log in again. Assistant GMs and above are not affected.
 
 - Foundry VTT v14
 - No dependencies, no sockets, no network requests
@@ -100,12 +98,9 @@ build and check a change, and what the module tries to stay.
 
 ## 日本語
 
-GM が準備している間、プレイヤーをワールドに入れないようにする module です。
-チェック 1 つで切り替えられます。
-
-ログインを止めるのは Foundry のサーバーです。画面に覆いをかぶせる方式でも、
-プレイヤーのブラウザに自分でログアウトさせる方式でもありません。準備中モードでは、
-プレイヤーのログインをサーバーが BAN されたユーザーと同じ扱いで断ります。
+GM がワールドを準備している間、プレイヤーが入れないようにする module です。
+準備中モードにすると Foundry のサーバーがプレイヤーのログインを断るようになり、
+解除すると元に戻ります。アシスタントGM 以上はそのまま入れます。
 
 ### 使い方
 
