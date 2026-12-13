@@ -17,6 +17,8 @@ const CHROME_CANDIDATES = [
   "/usr/bin/google-chrome",
   "/usr/bin/chromium",
   "/usr/bin/chromium-browser",
+  "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+  "C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe",
 ].filter((path): path is string => typeof path === "string" && path.length > 0);
 
 type Json = string | number | boolean | null | undefined | readonly Json[] | { readonly [key: string]: Json };

@@ -100,7 +100,7 @@ function ensureFixtures(release: { generation: number; build: number }): void {
   mkdirSync(join(data, "worlds", WORLD, "data"), { recursive: true });
 
   const link = join(data, "modules", "backstage");
-  if (!present(link)) symlinkSync(REPO, link, "dir");
+  if (!present(link)) symlinkSync(REPO, link, "junction");
 }
 
 async function startFoundry(): Promise<ChildProcess> {

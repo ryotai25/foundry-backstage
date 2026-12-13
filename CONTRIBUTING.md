@@ -47,8 +47,8 @@ Foundry shows the English text for any string a language is missing.
 
 ## Building and checking
 
-Requires Node 24 (`mise install` picks it up from `mise.toml`). Everything else
-is installed locally.
+Requires Node 24 (with [mise](https://mise.jdx.dev/), `mise install` picks it
+up). Everything else is installed locally by `npm install`; nothing is global.
 
 ```sh
 npm install
@@ -99,7 +99,4 @@ manifest URL to install from is then
 ## Pull requests
 
 - `npm run check` passes. A translation-only pull request does not need it.
-- The history uses [Conventional Commits](https://www.conventionalcommits.org/)
-  subjects (`feat:`, `fix:`, `docs:`, …). Yours need not: they can be reworded
-  on merge.
 - Comments are short and say why, where the code cannot.
