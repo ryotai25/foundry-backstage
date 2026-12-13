@@ -1,7 +1,7 @@
 {
   "id": "backstage",
   "title": "Backstage",
-  "description": "Switch a world to Prep Mode and players can no longer log in to it; switch it off and they are back. It is the Foundry server that refuses the login.",
+  "description": "While Prep Mode is on, players cannot log in to the world. Turn it off and they can again.",
   "version": "0.1.0",
   "authors": [
     {
