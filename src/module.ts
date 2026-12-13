@@ -14,38 +14,26 @@ import {
 } from "./core.ts";
 
 const SETTING_STATE = "state";
-/** The roles taken away, by user id. See `SavedRoles`. */
 const SETTING_SAVED = "savedRoles";
 
-/**
- * The module's whole vocabulary: the name of the state, one sentence saying
- * what it does, and the warning shown before switching to it. Everything else
- * on screen is a checkbox, an icon, or Foundry's own wording.
- */
 const TEXT_NAME = "BACKSTAGE.Prep";
 const TEXT_HINT = "BACKSTAGE.PrepHint";
 const TEXT_WARNING = "BACKSTAGE.PrepWarning";
 
-/**
- * Foundry's own words, offered to the two sentences as placeholders, so that a
- * translation can follow whatever core translation the table has installed
- * instead of fixing its own word for "Player" or "World". A translation uses
- * the ones that fit its grammar and writes the rest out.
- */
+/** Core's own words, offered to the module's sentences as placeholders. */
 const CORE_WORDS = {
   question: "COMMON.AreYouSure",
   player: "USER.RolePlayer",
   world: "PACKAGE.Type.world",
 } as const;
 
-/** One of the module's sentences, with Foundry's words filled in. Plain text. */
 function sentence(key: string): string {
   const words: Record<string, string> = {};
   for (const [name, coreKey] of Object.entries(CORE_WORDS)) words[name] = game.i18n.localize(coreKey);
   return game.i18n.format(key, words);
 }
 
-/** True while a switch is running on this client, so a second click cannot overlap it. */
+/** True while a switch is running on this client. */
 let busy = false;
 
 function currentState(): BackstageState {
@@ -60,12 +48,7 @@ function snapshots(): UserSnapshot[] {
   return game.users.contents.map((user) => ({ id: user.id, role: user.role }));
 }
 
-/**
- * Switching writes user roles and world settings. Assistant GMs may do both by
- * default, but a table can take the settings permission away from them; then
- * the roles would change and the state could not be recorded. Such a user gets
- * no control at all.
- */
+/** Switching writes roles and world settings; a GM who may not write settings gets no control. */
 function maySwitch(): boolean {
   return game.user?.isGM === true && game.user.can("SETTINGS_MODIFY");
 }
@@ -74,12 +57,7 @@ function maySwitch(): boolean {
 /*  Switching                                   */
 /* -------------------------------------------- */
 
-/**
- * Lock out everyone below Assistant GM. The roles to give back are recorded
- * first, so that they are never lost; then the roles are written in one batch.
- * Foundry itself sends a connected user back to the join screen when their own
- * role changes, so there is nothing to do here for people who are logged in.
- */
+/** The record is written before the roles, so it is never lost. Foundry itself logs out connected users. */
 async function lock(): Promise<void> {
   const before = savedRoles();
   const plan = planPrep(snapshots(), before);
@@ -96,7 +74,6 @@ async function lock(): Promise<void> {
   }
 }
 
-/** Give the remembered roles back, then forget them. */
 async function unlock(): Promise<void> {
   const plan = planOpen(snapshots(), savedRoles());
   if (plan.restore.length > 0) {
@@ -105,10 +82,7 @@ async function unlock(): Promise<void> {
   await game.settings.set(MODULE_ID, SETTING_SAVED, {});
 }
 
-/**
- * Write the state into the world folder, for tools that read the data
- * directory while the world is not running. Never fails the switch.
- */
+/** Never fails the switch. */
 async function exportStateFile(state: BackstageState): Promise<void> {
   if (game.user?.can("FILES_UPLOAD") !== true) {
     console.warn(`${MODULE_ID} | Skipped ${STATE_FILE_NAME}: this user may not upload files.`);
@@ -132,7 +106,6 @@ async function exportStateFile(state: BackstageState): Promise<void> {
   }
 }
 
-/** The warning ends with Foundry's own "Are You Sure?", placed by the translation as `{question}`. */
 async function confirmPrep(): Promise<boolean> {
   const paragraph = document.createElement("p");
   paragraph.textContent = sentence(TEXT_WARNING);
@@ -146,7 +119,7 @@ async function confirmPrep(): Promise<boolean> {
 
 async function switchTo(target: BackstageState): Promise<void> {
   if (busy || !maySwitch() || target === currentState()) {
-    // Put back a checkbox that was clicked to no effect, or remove it if the permission is gone.
+    // Undo the click on screen.
     refresh();
     return;
   }
@@ -163,11 +136,9 @@ async function switchTo(target: BackstageState): Promise<void> {
     await exportStateFile(target);
   } catch (error) {
     console.error(`${MODULE_ID} | Switching to "${target}" failed:`, error);
-    // Shown as text: notifications escape their message.
     ui.notifications.error(`Backstage: ${error instanceof Error ? error.message : String(error)}`);
   } finally {
     busy = false;
-    // Also puts a checkbox back if the switch was declined or failed.
     refresh();
   }
 }
@@ -176,20 +147,12 @@ async function switchTo(target: BackstageState): Promise<void> {
 /*  User interface                              */
 /* -------------------------------------------- */
 
-/**
- * Where Backstage shows itself, only to those who may switch. It adds no window or menu entry of
- * its own:
- * - `invitations`: the Invitation Links window, where a GM already looks to let
- *   people in. One more row in the form: a checkbox named after the state.
- * - `players`: the Players list. Collapsed, as it is during play, it shows
- *   nothing while open and the state's name during prep. Expanded, it shows the
- *   same checkbox, so the state can be changed without opening that window.
- */
+/** The Invitation Links window and the Players list. */
 type HostKind = "invitations" | "players";
 
 const CLASS_ROOT = "backstage";
 
-/** Elements Backstage has drawn into, so a state change can redraw them without the apps re-rendering. */
+/** Elements drawn into, redrawn on a state change. */
 const hosts = new Map<HTMLElement, HostKind>();
 
 function icon(name: string): HTMLElement {
@@ -208,7 +171,7 @@ function checkbox(state: BackstageState): HTMLInputElement {
   return input;
 }
 
-/** A row shaped like the window's own "Local Network" and "Internet" rows, with a hint as core forms have. */
+/** A row shaped like the window's own. */
 function invitationRow(state: BackstageState): HTMLElement {
   const row = document.createElement("div");
   row.className = `form-group ${CLASS_ROOT}`;
@@ -231,19 +194,13 @@ function invitationRow(state: BackstageState): HTMLElement {
   return row;
 }
 
-/**
- * One label holding the checkbox and the state's name. The stylesheet decides
- * from the list's own `expanded` class what of it shows, so expanding needs no
- * redraw.
- */
+/** The stylesheet hides parts of this while the list is collapsed. */
 function playersControl(state: BackstageState): HTMLElement {
   const label = document.createElement("label");
-  // Core's own layout classes, as the list's rows use.
   label.className = `${CLASS_ROOT} flexrow`;
-  // `data-tooltip-text` is shown as plain text by Foundry, never parsed as HTML.
   label.dataset["tooltipText"] = sentence(TEXT_HINT);
   if (state === "prep") label.append(icon("fa-lock"));
-  // `flexrow` lets the name take the row's width, which puts the checkbox at the right edge.
+  // Core's `flexrow` stretches the name, which puts the checkbox at the right edge.
   const name = document.createElement("span");
   name.textContent = game.i18n.localize(TEXT_NAME);
   const input = checkbox(state);
@@ -252,7 +209,6 @@ function playersControl(state: BackstageState): HTMLElement {
   return label;
 }
 
-/** Build what one host shows. DOM calls only: no string reaches the page as HTML. */
 function build(kind: HostKind, state: BackstageState): HTMLElement {
   const content = kind === "invitations" ? invitationRow(state) : playersControl(state);
   content.dataset["state"] = state;
