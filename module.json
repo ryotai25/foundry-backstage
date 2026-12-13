@@ -1,7 +1,7 @@
 {
   "id": "backstage",
   "title": "Backstage",
-  "description": "Keep players out of the world while the GM prepares. The Foundry server itself refuses their login; nothing is merely hidden behind an overlay.",
+  "description": "Switch a world to Prep Mode and players can no longer log in to it; switch it off and they are back. It is the Foundry server that refuses the login.",
   "version": "0.1.0",
   "authors": [
     {
