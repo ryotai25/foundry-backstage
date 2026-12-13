@@ -77,6 +77,11 @@ interface FoundryHooks {
     hook: "renderInvitationLinks" | "renderPlayers",
     fn: (app: unknown, element: HTMLElement) => void,
   ): number;
+  /** Fires on every client when a world setting changes. `key` is `<namespace>.<name>`. */
+  on(
+    hook: "updateSetting",
+    fn: (setting: { readonly key: string; readonly value: unknown }, changes: unknown, options: unknown, userId: string) => void,
+  ): number;
 }
 
 interface FoundryFilePicker {

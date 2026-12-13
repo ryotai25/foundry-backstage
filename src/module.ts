@@ -267,6 +267,14 @@ Hooks.once("init", () => {
   });
 });
 
+/** Disabling the module would leave players locked out with nothing to let them back in: end prep first. */
+Hooks.on("updateSetting", (setting, _changes, _options, userId) => {
+  if (setting.key !== "core.moduleConfiguration" || userId !== game.user?.id) return;
+  const modules: unknown = setting.value;
+  const enabled = typeof modules === "object" && modules !== null && MODULE_ID in modules && modules[MODULE_ID] === true;
+  if (!enabled) void switchTo("open");
+});
+
 Hooks.on("renderInvitationLinks", (_app, element) => {
   attach("invitations", element);
 });

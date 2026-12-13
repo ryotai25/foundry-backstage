@@ -76,9 +76,10 @@ anyone who can reach your server. It contains nothing beyond what is shown above
 
 ## Things to know
 
-- **If you disable or uninstall the module during prep, players stay locked
-  out.** Open the world first. To recover without the module, set the roles
-  back by hand in User Management.
+- Disabling the module in Manage Modules during Prep Mode ends Prep Mode first.
+  **If the module is removed another way (uninstalled from the setup screen,
+  its folder deleted), players stay locked out.** To recover without the
+  module, set the roles back by hand in User Management.
 - Users created during Prep Mode can log in. To include them, untick it and tick it
   again.
 - Backstage edits user roles and world settings. Gamemasters may always do
@@ -190,8 +191,9 @@ Foundry はロールが「なし」のユーザーをワールドに入れませ
 
 ### 注意
 
-- **準備中モードのまま module を無効にすると、プレイヤーはログインできないままです。**
-  先に開放してください。module なしで戻すには、ユーザー管理でロールを手で
-  設定します
+- 準備中モードのまま「モジュール管理」で module を無効にすると、先に準備中モードが
+  解除されます。**それ以外の方法で module を外した場合(セットアップ画面からの
+  アンインストール、フォルダの削除)は、プレイヤーはログインできないままです。**
+  module なしで戻すには、ユーザー管理でロールを手で設定します
 - 切り替えのたびに、状態を `Data/worlds/<ワールド ID>/backstage.json` に
   書き出します

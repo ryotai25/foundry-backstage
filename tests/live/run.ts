@@ -503,6 +503,36 @@ async function scenario(browser: Browser): Promise<void> {
     await setPermissions(gm, original);
   }
 
+  console.log("\nModule disabled during prep");
+  await toggle(gm, "invitations", true);
+  await until("state to become prep", async () => (await moduleState(gm)) === "prep");
+  const setActive = async (active: boolean): Promise<void> => {
+    await gm.eval(async (on: boolean) => {
+      const game = (globalThis as unknown as LiveGlobals).game;
+      if (!game) return;
+      const current = game.settings.get("core", "moduleConfiguration");
+      await game.settings.set("core", "moduleConfiguration", { ...(typeof current === "object" ? current : {}), backstage: on });
+    }, active);
+  };
+  await setActive(false);
+  await until("prep to end by itself", async () => (await moduleState(gm)) === "open" && (await stateFile()) === "open");
+  states = await userStates(gm);
+  check("disabling the module ends prep and restores everyone", states["player"]?.role === ROLE.PLAYER && states["trusted"]?.role === ROLE.TRUSTED && states["player"].saved === null, JSON.stringify(states));
+  await gm.nav(`${ORIGIN}/game`);
+  await until("the world to reload", () => isReady(gm), 40_000);
+  check(
+    "with the module off, its controls are gone",
+    await gm.eval(() => (globalThis as unknown as LiveGlobals).game?.modules.get("backstage")?.active !== true && document.querySelector(".backstage") === null),
+  );
+  try {
+    check("and the player can join", true, `${await join_(player, `${TAG}player`)} ms`);
+  } catch (error) {
+    check("and the player can join", false, error instanceof Error ? error.message : String(error));
+  }
+  await setActive(true);
+  await gm.nav(`${ORIGIN}/game`);
+  await until("the world to reload", () => isReady(gm), 40_000);
+
   // Left in prep on purpose: the server is restarted next.
   await toggle(gm, "invitations", true);
   await until("state to become prep", async () => (await moduleState(gm)) === "prep");
