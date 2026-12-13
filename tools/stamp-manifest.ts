@@ -34,6 +34,8 @@ const stamped = {
   url: base,
   manifest: `${base}/releases/latest/download/module.json`,
   download: `${base}/releases/download/${tag}/backstage.zip`,
+  bugs: `${base}/issues`,
+  changelog: `${base}/releases`,
 };
 writeFileSync(path, `${JSON.stringify(stamped, null, 2)}\n`);
 console.log(`module.json stamped: ${version}`);

@@ -13,6 +13,8 @@
     "minimum": "14",
     "verified": "14"
   },
+  "license": "LICENSE",
+  "readme": "README.md",
   "esmodules": [
     "dist/module.js"
   ],
