@@ -194,7 +194,7 @@ const hosts = new Map<HTMLElement, HostKind>();
 
 function icon(name: string): HTMLElement {
   const glyph = document.createElement("i");
-  glyph.className = `fa-solid ${name}`;
+  glyph.className = `fa-solid ${name} noflex`;
   glyph.inert = true;
   return glyph;
 }
@@ -238,12 +238,17 @@ function invitationRow(state: BackstageState): HTMLElement {
  */
 function playersControl(state: BackstageState): HTMLElement {
   const label = document.createElement("label");
-  label.className = CLASS_ROOT;
+  // Core's own layout classes, as the list's rows use.
+  label.className = `${CLASS_ROOT} flexrow`;
   // `data-tooltip-text` is shown as plain text by Foundry, never parsed as HTML.
   label.dataset["tooltipText"] = sentence(TEXT_HINT);
-  label.append(checkbox(state));
   if (state === "prep") label.append(icon("fa-lock"));
-  label.append(` ${game.i18n.localize(TEXT_NAME)}`);
+  // `flexrow` lets the name take the row's width, which puts the checkbox at the right edge.
+  const name = document.createElement("span");
+  name.textContent = game.i18n.localize(TEXT_NAME);
+  const input = checkbox(state);
+  input.className = "noflex";
+  label.append(name, input);
   return label;
 }
 

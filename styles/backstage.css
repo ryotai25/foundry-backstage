@@ -1,23 +1,9 @@
-/* Invitation Links: a row like the window's own. Tinted during prep. */
-.backstage[data-host="invitations"][data-state="prep"] > label {
-  color: var(--color-level-warning, #ee9b3a);
-}
+/*
+ * Layout, sizes and colours come from core: `form-group`, `form-fields`, `hint`,
+ * `flexrow`, `noflex`. What is left here has no core rule.
+ */
 
-/* Players list. The list ignores the pointer outside its rows, hence pointer-events. */
-#players label.backstage {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 4px 0 0;
-  font-size: var(--font-size-13, 0.8125rem);
-  pointer-events: all;
-}
-
-#players label.backstage[data-state="prep"] {
-  color: var(--color-level-warning, #ee9b3a);
-}
-
-/* Collapsed: the state's name during prep, nothing otherwise, and no checkbox either way. */
+/* Players list, collapsed: the state's name during prep, nothing otherwise, and no checkbox either way. */
 #players:not(.expanded) label.backstage[data-state="open"],
 #players:not(.expanded) label.backstage > input {
   display: none;
