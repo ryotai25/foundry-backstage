@@ -139,8 +139,10 @@ GM can switch, and that the controls render. It creates and uses its own world
 (`backstage-test`) and writes screenshots to `tests/live/shots/`. It needs a
 licensed Foundry and Chrome, so it does not run in CI.
 
-`LIVE_LANG=ja npm run verify:live` runs it in Japanese, with the core
-translation module switched on if it is installed. Every run rewrites
+The behaviour does not depend on the language, so one run in English is the
+check. After changing the wording, `LIVE_LANG=ja npm run verify:live` runs the
+same thing in Japanese, to look at the screenshots; it switches the core
+translation module on if it is installed. Every run rewrites
 `tests/live/shots/index.html`, one page with all screenshots.
 
 ### Releasing
