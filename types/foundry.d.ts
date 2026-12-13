@@ -62,6 +62,7 @@ interface FoundryGame {
 interface FoundryNotifications {
   /** The message is escaped before display. */
   error(message: string): unknown;
+  warn(message: string): unknown;
 }
 
 interface FoundryUI {

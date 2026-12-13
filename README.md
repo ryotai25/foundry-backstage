@@ -67,7 +67,8 @@ unknown value as "not open". The file does not exist until the first switch.
 
 It is there for tooling that reads the data directory while the world is not
 running (a reverse proxy that shows a "back soon" page, for example). Failing
-to write the file never stops a switch.
+to write the file never stops a switch. The GM is warned, and the file is
+written again the next time a GM opens the world.
 
 Note that Foundry serves the world folder over HTTP, so the file is readable by
 anyone who can reach your server. It contains nothing beyond what is shown above.

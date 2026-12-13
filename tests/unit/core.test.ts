@@ -4,6 +4,7 @@ import { describe, it } from "node:test";
 import {
   USER_ROLES,
   buildStateFile,
+  stateFileIsStale,
   parseSavedRoles,
   parseState,
   planOpen,
@@ -129,5 +130,14 @@ describe("state", () => {
       state: "prep",
       changedAt: "2026-12-13T01:02:03.000Z",
     });
+  });
+
+  it("calls the state file stale when it disagrees, and when it is missing during prep", () => {
+    assert.equal(stateFileIsStale("prep", "prep"), false);
+    assert.equal(stateFileIsStale("open", "open"), false);
+    assert.equal(stateFileIsStale(undefined, "open"), false);
+    assert.equal(stateFileIsStale("prep", "open"), true);
+    assert.equal(stateFileIsStale("open", "prep"), true);
+    assert.equal(stateFileIsStale(undefined, "prep"), true);
   });
 });

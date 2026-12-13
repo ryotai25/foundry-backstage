@@ -8,6 +8,7 @@ import {
   parseState,
   planOpen,
   planPrep,
+  stateFileIsStale,
   type BackstageState,
   type SavedRoles,
   type UserSnapshot,
@@ -100,10 +101,30 @@ async function exportStateFile(state: BackstageState): Promise<void> {
       { notify: false },
     );
     const uploaded = typeof response === "object" && response !== null && "path" in response;
-    if (!uploaded) console.warn(`${MODULE_ID} | ${STATE_FILE_NAME} was not written.`);
+    if (!uploaded) throw new Error("the upload was refused");
   } catch (error) {
     console.warn(`${MODULE_ID} | ${STATE_FILE_NAME} was not written:`, error);
+    ui.notifications.warn(`Backstage: ${STATE_FILE_NAME} was not written.`);
   }
+}
+
+/** The state the file on the server holds, or undefined if there is no readable file. */
+async function readStateFile(): Promise<unknown> {
+  try {
+    const response = await fetch(`worlds/${game.world.id}/${STATE_FILE_NAME}`, { cache: "no-store" });
+    if (!response.ok) return undefined;
+    const content: unknown = await response.json();
+    return typeof content === "object" && content !== null && "state" in content ? content.state : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** A switch whose upload failed leaves the file behind. Write it again when a GM next opens the world. */
+async function repairStateFile(): Promise<void> {
+  if (!maySwitch() || busy) return;
+  const state = currentState();
+  if (stateFileIsStale(await readStateFile(), state)) await exportStateFile(state);
 }
 
 async function confirmPrep(): Promise<boolean> {
@@ -274,6 +295,8 @@ Hooks.on("updateSetting", (setting, _changes, _options, userId) => {
   const enabled = typeof modules === "object" && modules !== null && MODULE_ID in modules && modules[MODULE_ID] === true;
   if (!enabled) void switchTo("open");
 });
+
+Hooks.once("ready", () => void repairStateFile());
 
 Hooks.on("renderInvitationLinks", (_app, element) => {
   attach("invitations", element);

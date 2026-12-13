@@ -565,6 +565,18 @@ async function afterRestart(browser: Browser): Promise<void> {
     check("the player can join again", false, error instanceof Error ? error.message : String(error));
   }
 
+  console.log("\nA state file left behind by a failed upload");
+  const path = join(DATA_PATH, "Data/worlds", WORLD, "backstage.json");
+  writeFileSync(path, JSON.stringify({ ...stateFileOnDisk(), state: "prep" }));
+  await gm.nav(`${ORIGIN}/game`);
+  await until("the world to reload", () => isReady(gm), 40_000);
+  try {
+    const ms = await until("the file to be written again", () => Promise.resolve(stateFileOnDisk()["state"] === "open"));
+    check("is written again when a GM opens the world", true, `${ms} ms`);
+  } catch (error) {
+    check("is written again when a GM opens the world", false, error instanceof Error ? error.message : String(error));
+  }
+
   await cleanup(gm);
 }
 

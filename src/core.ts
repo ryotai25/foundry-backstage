@@ -105,6 +105,15 @@ export interface StateFile {
   readonly changedAt: string;
 }
 
+/**
+ * Whether the file's state is behind the world's. A missing file is fine while
+ * the world is open: there is none until the first switch.
+ */
+export function stateFileIsStale(fileState: unknown, state: BackstageState): boolean {
+  if (fileState === undefined) return state !== DEFAULT_STATE;
+  return fileState !== state;
+}
+
 export function buildStateFile(world: string, state: BackstageState, now: Date): StateFile {
   return { schema: 1, module: MODULE_ID, world, state, changedAt: now.toISOString() };
 }
