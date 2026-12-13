@@ -5,14 +5,12 @@ the English is its translation and is what gets submitted.
 
 ## 日本語
 
-準備中モードにすると、プレイヤーはワールドにログインできなくなります。解除すると
-元に戻ります。アシスタントGM 以上はそのまま入れます。
-
-ログインを断るのは Foundry のサーバーです。Foundry v14 用。
+GM がワールドを準備している間、プレイヤーが入れないようにする module です。
+準備中モードにすると Foundry のサーバーがプレイヤーのログインを断るようになり、
+解除すると元に戻ります。アシスタントGM 以上はそのまま入れます。
 
 ## English
 
-While Prep Mode is on, players cannot log in to the world. Turn it off and they
-can again. Assistant GMs and above are not affected.
-
-The login is refused by the Foundry server. For Foundry v14.
+Keeps players out of a world while the GM prepares it. While Prep Mode is on,
+the Foundry server refuses players' logins; turn it off and they can log in
+again. Assistant GMs and above are not affected.
