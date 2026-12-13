@@ -199,7 +199,7 @@ function playersControl(state: BackstageState): HTMLElement {
   const label = document.createElement("label");
   label.className = `${CLASS_ROOT} flexrow`;
   label.dataset["tooltipText"] = sentence(TEXT_HINT);
-  if (state === "prep") label.append(icon("fa-lock"));
+  label.append(icon(state === "prep" ? "fa-lock" : "fa-lock-open"));
   // Core's `flexrow` stretches the name, which puts the checkbox at the right edge.
   const name = document.createElement("span");
   name.textContent = game.i18n.localize(TEXT_NAME);

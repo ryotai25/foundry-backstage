@@ -3,6 +3,20 @@
  * `flexrow`, `noflex`. What is left here has no core rule.
  */
 
+/* Players list: the measures of core's own rows (`#players .player`), whose class core's scripts reserve. */
+#players label.backstage {
+  gap: 4px;
+  margin-top: 4px;
+  line-height: 20px;
+  color: var(--player-name-color);
+}
+
+/* The icon takes the place and width of a row's colour dot. */
+#players label.backstage > i {
+  width: 12px;
+  text-align: center;
+}
+
 /* Players list, collapsed: the state's name during prep, nothing otherwise, and no checkbox either way. */
 #players:not(.expanded) label.backstage[data-state="open"],
 #players:not(.expanded) label.backstage > input {
