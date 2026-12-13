@@ -20,6 +20,7 @@ const SETTING_SAVED = "savedRoles";
 const TEXT_NAME = "BACKSTAGE.Prep";
 const TEXT_HINT = "BACKSTAGE.PrepHint";
 const TEXT_WARNING = "BACKSTAGE.PrepWarning";
+const TEXT_FILE_FAILED = "BACKSTAGE.StateFileFailed";
 
 /** Core's own words, offered to the module's sentences as placeholders. */
 const CORE_WORDS = {
@@ -104,7 +105,7 @@ async function exportStateFile(state: BackstageState): Promise<void> {
     if (!uploaded) throw new Error("the upload was refused");
   } catch (error) {
     console.warn(`${MODULE_ID} | ${STATE_FILE_NAME} was not written:`, error);
-    ui.notifications.warn(`Backstage: ${STATE_FILE_NAME} was not written.`);
+    ui.notifications.warn(`Backstage: ${game.i18n.format(TEXT_FILE_FAILED, { file: STATE_FILE_NAME })}`);
   }
 }
 

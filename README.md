@@ -2,9 +2,12 @@
 
 A [Foundry VTT](https://foundryvtt.com) module.
 
-Keeps players out of a world while the GM prepares it. While Prep Mode is
-enabled, the Foundry server refuses players' logins. Disable it and they can
-log in again. Assistant GMs and above are not affected.
+Keeps players out of a world while the GM prepares it.
+
+While Prep Mode is enabled, the Foundry server refuses players' logins. Disable
+it and they can log in again. Assistant GMs and above are not affected.
+
+The checkbox for Prep Mode is in the Players list and in Invitation Links.
 
 - Foundry VTT v14
 - No dependencies, no sockets, no network requests
@@ -100,8 +103,11 @@ build and check a change, and what the module tries to stay.
 ## 日本語
 
 GM がワールドを準備している間、プレイヤーが入れないようにする module です。
+
 準備中モードにすると Foundry のサーバーがプレイヤーのログインを断るようになり、
 解除すると元に戻ります。アシスタントGM 以上はそのまま入れます。
+
+準備中モードのチェックボックスは、プレイヤー一覧と招待リンクにあります。
 
 ### 使い方
 

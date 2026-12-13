@@ -2,6 +2,7 @@
   "BACKSTAGE": {
     "Prep": "準備中モード",
     "PrepHint": "準備中モードでは、{player}はこの{world}にアクセスできません。",
-    "PrepWarning": "{player}はこの{world}にアクセスできなくなり、接続中の{player}は切断されます。{question}"
+    "PrepWarning": "{player}はこの{world}にアクセスできなくなり、接続中の{player}は切断されます。{question}",
+    "StateFileFailed": "{file} を書き込めませんでした。"
   }
 }

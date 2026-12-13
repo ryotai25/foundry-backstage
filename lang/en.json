@@ -2,6 +2,7 @@
   "BACKSTAGE": {
     "Prep": "Prep Mode",
     "PrepHint": "While in Prep Mode, no {player} can access this {world}.",
-    "PrepWarning": "No {player} will be able to access this {world}, and any connected {player} will be disconnected. {question}"
+    "PrepWarning": "No {player} will be able to access this {world}, and any connected {player} will be disconnected. {question}",
+    "StateFileFailed": "{file} was not written."
   }
 }

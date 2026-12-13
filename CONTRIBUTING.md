@@ -22,10 +22,10 @@ and no promise of a quick answer.
 
 ## Translating
 
-`lang/en.json` holds everything Backstage says: three strings. The rest of what
-is on screen is Foundry's own text. The two sentences take Foundry's own words
-as placeholders, so they follow whichever core translation a table has
-installed:
+`lang/en.json` holds everything Backstage says: four strings. The rest of what
+is on screen is Foundry's own text. The two Prep Mode sentences take Foundry's
+own words as placeholders, so they follow whichever core translation a table
+has installed:
 
 | Placeholder  | Foundry's key        | English        |
 | ------------ | -------------------- | -------------- |
@@ -35,7 +35,8 @@ installed:
 
 A placeholder is filled in as is, in the singular. Where your language needs
 another form of the word, write the word out instead. Put `{question}` wherever
-it reads naturally. To add a language, add `lang/<code>.json` and list it under
+it reads naturally. `{file}` in the warning is the state file's name. To add a
+language, add `lang/<code>.json` and list it under
 `languages` in `module.json`.
 
 A translation needs nothing but the JSON file: no build, and no Foundry install
