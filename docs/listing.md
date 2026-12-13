@@ -12,5 +12,5 @@ GM がワールドを準備している間、プレイヤーが入れないよ�
 ## English
 
 Keeps players out of a world while the GM prepares it. While Prep Mode is on,
-the Foundry server refuses players' logins; turn it off and they can log in
+the Foundry server refuses players' logins. Turn it off and they can log in
 again. Assistant GMs and above are not affected.
