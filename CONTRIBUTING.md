@@ -1,13 +1,14 @@
 # Contributing
 
-Translations, bug reports and improvements are welcome. This page says what the
-module tries to stay, and how to check a change.
+Translations, fixes and new ideas are welcome, as issues or straight as pull
+requests. This is a small project kept up in spare time: there is no schedule
+and no promise of a quick answer.
 
 ## What Backstage tries to stay
 
 - **Small.** One switch: players out, players back in. No overlay, chat
-  message, countdown or list of exceptions. Please open an issue before adding
-  a feature.
+  message, countdown or list of exceptions. A pull request proposing a feature
+  is fine; one that fits the points below is the easier to take.
 - **Enforced by Foundry's server.** Players are kept out by their role, not by
   anything drawn on their screen.
 - **Leaning on core.** Words, layout classes and colours come from Foundry
@@ -77,9 +78,9 @@ and checks what unit tests cannot: that the server answers a locked-out player
 with 401, that connected players are sent to the join screen, that an Assistant
 GM can switch, and that the controls render. It creates and uses its own world
 (`backstage-test`) and writes screenshots to `tests/live/shots/`. It needs a
-licensed Foundry and Chrome, so it does not run in CI. If you have no Foundry
-install to run it against, say so in the pull request and the maintainer will
-run it.
+licensed Foundry and Chrome, so it does not run in CI. It is
+optional for a pull request: run it if you have a Foundry install, and say in
+the pull request if you have not.
 
 The behaviour does not depend on the language, so one run in English is the
 check. After changing the wording, `LIVE_LANG=ja npm run verify:live` runs the
@@ -95,9 +96,10 @@ release workflow stamps that version into `module.json`, builds, and attaches
 manifest URL to install from is then
 `https://github.com/<owner>/<repo>/releases/latest/download/module.json`.
 
-## Commits and pull requests
+## Pull requests
 
-- Commit subjects follow [Conventional Commits](https://www.conventionalcommits.org/)
-  (`feat:`, `fix:`, `docs:`, `test:`, `style:`, `refactor:`).
-- `npm run check` passes before a pull request.
+- `npm run check` passes. A translation-only pull request does not need it.
+- The history uses [Conventional Commits](https://www.conventionalcommits.org/)
+  subjects (`feat:`, `fix:`, `docs:`, …). Yours need not: they can be reworded
+  on merge.
 - Comments are short and say why, where the code cannot.
