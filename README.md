@@ -86,72 +86,11 @@ anyone who can reach your server. It contains nothing beyond what is shown above
   both. An Assistant Gamemaster whose permission to modify settings has been
   taken away does not get the checkbox.
 
-## Translating
+## Contributing
 
-`lang/en.json` holds everything Backstage says: three strings. The rest of what
-is on screen is Foundry's own text. The two sentences take Foundry's own words
-as placeholders, so they follow whichever core translation a table has
-installed:
-
-| Placeholder  | Foundry's key        | English        |
-| ------------ | -------------------- | -------------- |
-| `{player}`   | `USER.RolePlayer`    | Player         |
-| `{world}`    | `PACKAGE.Type.world` | World          |
-| `{question}` | `COMMON.AreYouSure`  | Are You Sure?  |
-
-A placeholder is filled in as is, in the singular. Where your language needs
-another form of the word, write the word out instead; put `{question}` wherever
-it reads naturally. To add a language, add `lang/<code>.json` and list it under
-`languages` in `module.json`.
-
-## Development
-
-Requires Node 24 (`mise install` picks it up from `mise.toml`). Everything else
-is installed locally.
-
-```sh
-npm install
-npm run check   # typecheck, lint, test, build
-```
-
-- `src/core.ts` holds the decisions (who to lock, whose role to restore) as pure
-  functions.
-- `src/module.ts` connects them to Foundry.
-- `types/foundry.d.ts` declares the handful of Foundry APIs the module calls.
-- `tests/unit/` runs under Node's built-in test runner; `tests/live/` is the
-  live verification below.
-- `npm run build` compiles to `dist/` with `tsc`; there is no bundler.
-
-To try it locally, link this folder into your Foundry data directory as
-`Data/modules/backstage` after building.
-
-### Live verification
-
-```sh
-cp .env.example .env   # then point it at a Foundry install and a dev data path
-npm run verify:live
-```
-
-This starts a real Foundry server, logs in several users with headless Chrome,
-and checks what unit tests cannot: that the server answers a locked-out player
-with 401, that connected players are sent to the join screen, that an Assistant
-GM can switch, and that the controls render. It creates and uses its own world
-(`backstage-test`) and writes screenshots to `tests/live/shots/`. It needs a
-licensed Foundry and Chrome, so it does not run in CI.
-
-The behaviour does not depend on the language, so one run in English is the
-check. After changing the wording, `LIVE_LANG=ja npm run verify:live` runs the
-same thing in Japanese, to look at the screenshots; it switches the core
-translation module on if it is installed. Every run rewrites
-`tests/live/shots/index.html`, one page with all screenshots.
-
-### Releasing
-
-Publish a GitHub Release whose tag is the version (`1.2.3` or `v1.2.3`). The
-release workflow stamps that version into `module.json`, builds, and attaches
-`module.json` and `backstage.zip`. No file needs editing beforehand. The
-manifest URL to install from is then
-`https://github.com/<owner>/<repo>/releases/latest/download/module.json`.
+Translations and improvements are welcome. [CONTRIBUTING.md](CONTRIBUTING.md)
+says how to add a language, how to build and check a change, and what the
+module tries to stay.
 
 ## License
 
