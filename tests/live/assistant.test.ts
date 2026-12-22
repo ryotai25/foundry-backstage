@@ -52,7 +52,7 @@ test("an assistant GM can start and end prep", async ({ foundry }) => {
 /** Switching writes world settings. Without that permission the roles would change and the state could not be recorded. */
 test("an assistant GM who may not modify settings gets no checkbox", async ({ foundry }) => {
   const gm = await foundry.join("Gamemaster");
-  await createUsers(gm, [{ name: "Player", role: ROLE.PLAYER }]);
+  await createUsers(gm, [{ name: "Bystander", role: ROLE.PLAYER }]);
   await openInvitationLinks(gm);
   await gm.evaluate(async (role) => {
     await game.settings.set("core", "permissions", { ...game.permissions, SETTINGS_MODIFY: [role] });
@@ -66,5 +66,5 @@ test("an assistant GM who may not modify settings gets no checkbox", async ({ fo
   await expect(checkboxIn(invitationRow(gm))).toBeVisible();
   await expect(checkboxIn(invitationRow(gm))).not.toBeChecked();
   await expectState(gm, "open");
-  expect((await userStates(gm))["Player"]).toEqual({ role: ROLE.PLAYER, saved: null });
+  expect((await userStates(gm))["Bystander"]).toEqual({ role: ROLE.PLAYER, saved: null });
 });
