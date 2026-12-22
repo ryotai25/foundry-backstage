@@ -1,0 +1,13 @@
+{
+  "name": "foundry-backstage-live-tests",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "tsc -p tsconfig.json && eslint .",
+    "test": "foundry-live-test test -- --workers=2"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "foundry-live-test": "file:../../../foundry-live-test"
+  }
+}
