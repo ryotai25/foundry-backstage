@@ -68,25 +68,41 @@ To try it locally, link this folder into your Foundry data directory as
 
 ## Live verification
 
+`tests/live/` runs on foundry-live-test, which starts a real Foundry server on a
+throwaway world and drives it with Playwright. It is a package of its own, so
+nothing above needs it. The tool is not published yet: `tests/live/package.json`
+expects its repository in a folder next to this one, built with `npm run build`.
+Register a Foundry zip and a signed license with it once, as its README says.
+
 ```sh
-cp .env.example .env   # then point it at a Foundry install and a dev data path
+npm --prefix tests/live install
 npm run verify:live
 ```
 
-This starts a real Foundry server, logs in several users with headless Chrome,
-and checks what unit tests cannot: that the server answers a locked-out player
-with 401, that connected players are sent to the join screen, that an Assistant
-GM can switch, and that the controls render. It creates and uses its own world
-(`backstage-test`) and writes screenshots to `tests/live/shots/`. It needs a
-licensed Foundry and Chrome, so it does not run in CI. It is
-optional for a pull request: run it if you have a Foundry install, and say in
-the pull request if you have not.
+It logs in several users with headless Chrome and checks what unit tests cannot:
+that the server answers a locked-out player with 401, that connected players are
+sent to the join screen, that an Assistant GM can switch, that prep outlasts a
+server restart, and that the controls render. It needs a licensed Foundry and
+Chrome, so it does not run in CI. It is optional for a pull request: run it if
+you have a Foundry install, and say in the pull request if you have not.
+
+Arguments after `--` go to the tool and to Playwright:
+`npm run verify:live -- --foundry 14.370 --grep restart` runs one test on that
+build. A test that fails leaves screenshots and the server log in
+`tests/live/test-results/`.
+After a change to the tests themselves, `npm --prefix tests/live run check`
+checks their types and lint.
 
 The behaviour does not depend on the language, so one run in English is the
-check. After changing the wording, `LIVE_LANG=ja npm run verify:live` runs the
-same thing in Japanese, to look at the screenshots. It switches the core
-translation module on if it is installed. Every run rewrites
-`tests/live/shots/index.html`, one page with all screenshots.
+check. After changing the wording or the looks, run it in Japanese and step
+through the screens in the recorded trace:
+
+```sh
+LIVE_LANG=ja npm run verify:live -- --trace on
+tests/live/node_modules/.bin/playwright show-trace tests/live/test-results/<test>/trace.zip
+```
+
+This needs the module that translates Foundry itself: see `.env.example`.
 
 ## Releasing
 

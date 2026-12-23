@@ -12,7 +12,7 @@
     "build": "node -e \"fs.rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json",
     "test": "node --test \"tests/unit/**/*.test.ts\"",
-    "verify:live": "node --env-file-if-exists=.env tests/live/run.ts",
+    "verify:live": "npm run build && npm --prefix tests/live test --",
     "lint": "eslint .",
     "check": "npm run typecheck && npm run lint && npm test && npm run build"
   },
