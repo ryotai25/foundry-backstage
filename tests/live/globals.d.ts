@@ -13,7 +13,6 @@ interface FoundryUsers {
 }
 
 interface FoundryGame {
-  readonly ready: boolean;
   readonly modules: { get(id: string): { readonly active: boolean } | undefined };
   /** The permission configuration in force: permission name to the roles that hold it. */
   readonly permissions: Readonly<Record<string, readonly number[]>>;

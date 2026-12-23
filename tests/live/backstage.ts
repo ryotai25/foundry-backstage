@@ -88,15 +88,6 @@ export async function setRole(gm: Page, name: string, role: number): Promise<voi
   }, { name, role });
 }
 
-export async function reload(page: Page): Promise<void> {
-  await page.reload();
-  await waitForReady(page);
-}
-
-async function waitForReady(page: Page): Promise<void> {
-  await page.waitForFunction(() => typeof game !== "undefined" && game.ready);
-}
-
 /** The server turns the login down, and the user stays on the join screen. Without a page, a new one is opened. */
 export async function expectRefused(foundry: Foundry, name: string, from?: Page): Promise<Page> {
   foundry.allowErrors(/status of 401 .*\/join$/);

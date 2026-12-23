@@ -5,7 +5,6 @@ import {
   expect,
   expectState,
   openInvitationLinks,
-  reload,
   ROLE,
   servedState,
   startPrep,
@@ -42,7 +41,7 @@ test("disabling the module during prep lets everyone back in", async ({ foundry 
   });
 
   await test.step("the controls are gone after a reload", async () => {
-    await reload(gm);
+    await foundry.reload(gm);
     expect(await gm.evaluate(() => game.modules.get("backstage")?.active)).not.toBe(true);
     await openInvitationLinks(gm);
     await expect(gm.locator(".backstage")).toHaveCount(0);
@@ -54,7 +53,7 @@ test("disabling the module during prep lets everyone back in", async ({ foundry 
 
   await test.step("enabled again, the module can start prep again", async () => {
     await setEnabled(gm, true);
-    await reload(gm);
+    await foundry.reload(gm);
     await openInvitationLinks(gm);
     await startPrep(gm);
     await expect(player).toHaveURL(/\/join$/);
