@@ -54,8 +54,10 @@ test("an assistant GM who may not modify settings gets no checkbox", async ({ fo
   const gm = await foundry.join("Gamemaster");
   await createUsers(gm, [{ name: "Bystander", role: ROLE.PLAYER }]);
   await openInvitationLinks(gm);
-  await gm.evaluate(async (role) => {
-    await game.settings.set("core", "permissions", { ...game.permissions, SETTINGS_MODIFY: [role] });
+  const before = await gm.evaluate(async (role) => {
+    const { permissions } = game;
+    await game.settings.set("core", "permissions", { ...permissions, SETTINGS_MODIFY: [role] });
+    return permissions;
   }, ROLE.GAMEMASTER);
 
   const assistant = await foundry.join({ name: "Restricted", role: "ASSISTANT" });
@@ -67,4 +69,7 @@ test("an assistant GM who may not modify settings gets no checkbox", async ({ fo
   await expect(checkboxIn(invitationRow(gm))).not.toBeChecked();
   await expectState(gm, "open");
   expect((await userStates(gm))["Bystander"]).toEqual({ role: ROLE.PLAYER, saved: null });
+
+  // The tests in this file share the world.
+  await gm.evaluate((permissions) => game.settings.set("core", "permissions", permissions), before);
 });

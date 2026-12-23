@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "check": "tsc -p tsconfig.json && eslint .",
-    "test": "foundry-live-test test -- --workers=2"
+    "test": "foundry-live-test test"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",

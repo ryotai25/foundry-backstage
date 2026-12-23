@@ -86,8 +86,10 @@ server restart, and that the controls render. It needs a licensed Foundry and
 Chrome, so it does not run in CI. It is optional for a pull request: run it if
 you have a Foundry install, and say in the pull request if you have not.
 
-Arguments after `--` go to Playwright: `npm run verify:live -- --grep restart`
-runs one test. A test that fails leaves screenshots in `tests/live/test-results/`.
+Arguments after `--` go to the tool and to Playwright:
+`npm run verify:live -- --foundry 14.370 --grep restart` runs one test on that
+build. A test that fails leaves screenshots and the server log in
+`tests/live/test-results/`.
 After a change to the tests themselves, `npm --prefix tests/live run check`
 checks their types and lint.
 
@@ -100,7 +102,7 @@ LIVE_LANG=ja npm run verify:live -- --trace on
 tests/live/node_modules/.bin/playwright show-trace tests/live/test-results/<test>/trace.zip
 ```
 
-`.env.example` has the setting for the module that translates Foundry itself.
+This needs the module that translates Foundry itself: see `.env.example`.
 
 ## Releasing
 

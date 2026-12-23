@@ -1,3 +1,5 @@
+import type { Page } from "@playwright/test";
+
 import {
   createUsers,
   expect,
@@ -11,6 +13,13 @@ import {
   userStates,
 } from "./backstage.ts";
 
+async function setEnabled(gm: Page, enabled: boolean): Promise<void> {
+  await gm.evaluate(async (backstage) => {
+    const modules = game.settings.get("core", "moduleConfiguration");
+    await game.settings.set("core", "moduleConfiguration", { ...(typeof modules === "object" ? modules : {}), backstage });
+  }, enabled);
+}
+
 test("disabling the module during prep lets everyone back in", async ({ foundry }) => {
   const gm = await foundry.join("Gamemaster");
   await createUsers(gm, [
@@ -23,10 +32,7 @@ test("disabling the module during prep lets everyone back in", async ({ foundry 
   await expect(player).toHaveURL(/\/join$/);
 
   await test.step("prep ends by itself", async () => {
-    await gm.evaluate(async () => {
-      const modules = game.settings.get("core", "moduleConfiguration");
-      await game.settings.set("core", "moduleConfiguration", { ...(typeof modules === "object" ? modules : {}), backstage: false });
-    });
+    await setEnabled(gm, false);
     await expectState(gm, "open");
     await expect.poll(() => servedState(foundry)).toBe("open");
     expect(await userStates(gm)).toMatchObject({
@@ -44,5 +50,18 @@ test("disabling the module during prep lets everyone back in", async ({ foundry 
 
   await test.step("the player can join", async () => {
     await foundry.join({ name: "Player", page: player });
+  });
+
+  await test.step("enabled again, the module can start prep again", async () => {
+    await setEnabled(gm, true);
+    await reload(gm);
+    await openInvitationLinks(gm);
+    await startPrep(gm);
+    await expect(player).toHaveURL(/\/join$/);
+    await expect.poll(() => servedState(foundry)).toBe("prep");
+    await expect.poll(() => userStates(gm)).toMatchObject({
+      Player: { role: ROLE.NONE, saved: ROLE.PLAYER },
+      Trusted: { role: ROLE.NONE, saved: ROLE.TRUSTED },
+    });
   });
 });
