@@ -47,8 +47,9 @@ Foundry shows the English text for any string a language is missing.
 
 ## Building and checking
 
-Requires Node 26 (with [mise](https://mise.jdx.dev/), `mise install` picks it
-up). Everything else is installed locally by `npm install`. Nothing is global.
+Requires the Node version in `mise.toml` (with [mise](https://mise.jdx.dev/),
+`mise install` picks it up). Everything else is installed locally by
+`npm install`. Nothing is global.
 
 ```sh
 npm install
@@ -62,6 +63,10 @@ npm run check   # typecheck, lint, test, build
 - `tests/unit/` runs under Node's built-in test runner; `tests/e2e/` holds
   the end-to-end tests below.
 - `npm run build` compiles to `dist/` with `tsc`. There is no bundler.
+- The npm scripts, `tools/`, the workflows and the TypeScript and lint settings
+  come from
+  [foundry-module-template](https://github.com/ryotai25/foundry-module-template).
+  A fix that is not about Backstage belongs there.
 
 To try it locally, link this folder into your Foundry data directory as
 `Data/modules/backstage` after building.
