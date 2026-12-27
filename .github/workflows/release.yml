@@ -1,11 +1,12 @@
 # Publishing a GitHub Release is the whole release procedure. The tag is the
 # version: this workflow stamps it into module.json, builds, and attaches
-# module.json and backstage.zip to the release. Nothing in the repository needs
-# editing for a release. See CONTRIBUTING, "Releasing".
+# module.json and module.zip to the release. Nothing in the repository needs
+# editing for a release.
 #
 # Last, the release is registered with Foundry's package list. That step needs
-# the secret FOUNDRY_RELEASE_TOKEN and does nothing without it. Run by hand, the
-# workflow attaches nothing and only asks Foundry (a dry run unless told not to).
+# the secret FOUNDRY_RELEASE_TOKEN and does nothing without it. A pre-release is
+# not registered. Run by hand, the workflow attaches nothing and only asks
+# Foundry about the given tag (a dry run unless told not to).
 name: Release
 
 on:
@@ -34,7 +35,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.release.tag_name || github.ref }}
+          ref: ${{ env.TAG_NAME }}
       - uses: actions/setup-node@v7
         with:
           node-version-file: mise.toml
@@ -45,18 +46,20 @@ jobs:
       - name: Stamp version and download URL into module.json
         run: node tools/stamp-manifest.ts "$TAG_NAME" "$GITHUB_REPOSITORY"
 
-      # Foundry looks for module.json at the root of the archive.
+      # Foundry looks for module.json at the root of the archive. With -MM a
+      # missing file is an error, not a warning.
       - name: Package
         if: github.event_name == 'release'
-        run: zip -rq backstage.zip module.json dist lang styles LICENSE README.md
+        run: zip -rq -MM module.zip module.json dist lang styles LICENSE README.md
 
       - name: Attach to the release
         if: github.event_name == 'release'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$TAG_NAME" module.json backstage.zip --clobber
+        run: gh release upload "$TAG_NAME" module.json module.zip --clobber
 
       - name: Register with Foundry's package list
+        if: github.event_name != 'release' || !github.event.release.prerelease
         env:
           FOUNDRY_RELEASE_TOKEN: ${{ secrets.FOUNDRY_RELEASE_TOKEN }}
           FOUNDRY_DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}

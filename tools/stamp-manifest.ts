@@ -33,7 +33,7 @@ const stamped = {
   version,
   url: base,
   manifest: `${base}/releases/latest/download/module.json`,
-  download: `${base}/releases/download/${tag}/backstage.zip`,
+  download: `${base}/releases/download/${tag}/module.zip`,
   bugs: `${base}/issues`,
   changelog: `${base}/releases`,
 };

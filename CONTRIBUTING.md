@@ -108,7 +108,7 @@ This needs the module that translates Foundry itself: see `.env.example`.
 
 Publish a GitHub Release whose tag is the version (`1.2.3` or `v1.2.3`). The
 release workflow stamps that version into `module.json`, builds, and attaches
-`module.json` and `backstage.zip`. No file needs editing beforehand. The
+`module.json` and `module.zip`. No file needs editing beforehand. The
 manifest URL to install from is then
 `https://github.com/<owner>/<repo>/releases/latest/download/module.json`.
 
