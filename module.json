@@ -32,5 +32,11 @@
       "name": "日本語",
       "path": "lang/ja.json"
     }
-  ]
+  ],
+  "flags": {
+    "hotReload": {
+      "extensions": ["css", "json"],
+      "paths": ["lang", "styles"]
+    }
+  }
 }
