@@ -1,0 +1,6 @@
+# Written by Copier. Do not edit by hand.
+_commit: v0.1.1
+_src_path: gh:ryotai25/foundry-module-template
+description: 'Foundry VTT module: keep players out of the world, server-side, while
+    the GM prepares.'
+package_name: foundry-backstage

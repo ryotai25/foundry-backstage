@@ -6,6 +6,7 @@
  * The tag is the version (a leading "v" is dropped). `manifest` points at the
  * latest release so Foundry can find updates; `download` points at this exact
  * release so an installed version always fetches its own archive.
+ * `flags.hotReload` is for development and is left out.
  */
 import { readFileSync, writeFileSync } from "node:fs";
 
@@ -27,13 +28,19 @@ if (typeof manifest !== "object" || manifest === null || Array.isArray(manifest)
   process.exit(1);
 }
 
+const flags: unknown = "flags" in manifest ? manifest.flags : undefined;
+if (typeof flags === "object" && flags !== null) {
+  Reflect.deleteProperty(flags, "hotReload");
+  if (Object.keys(flags).length === 0) Reflect.deleteProperty(manifest, "flags");
+}
+
 const base = `https://github.com/${repository}`;
 const stamped = {
   ...manifest,
   version,
   url: base,
   manifest: `${base}/releases/latest/download/module.json`,
-  download: `${base}/releases/download/${tag}/backstage.zip`,
+  download: `${base}/releases/download/${tag}/module.zip`,
   bugs: `${base}/issues`,
   changelog: `${base}/releases`,
 };

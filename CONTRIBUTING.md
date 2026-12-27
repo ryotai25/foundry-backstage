@@ -47,8 +47,9 @@ Foundry shows the English text for any string a language is missing.
 
 ## Building and checking
 
-Requires Node 24 (with [mise](https://mise.jdx.dev/), `mise install` picks it
-up). Everything else is installed locally by `npm install`. Nothing is global.
+Requires the Node version in `mise.toml` (with [mise](https://mise.jdx.dev/),
+`mise install` picks it up). Everything else is installed locally by
+`npm install`. Nothing is global.
 
 ```sh
 npm install
@@ -62,6 +63,10 @@ npm run check   # typecheck, lint, test, build
 - `tests/unit/` runs under Node's built-in test runner; `tests/e2e/` holds
   the end-to-end tests below.
 - `npm run build` compiles to `dist/` with `tsc`. There is no bundler.
+- The npm scripts, `tools/`, the workflows and the TypeScript and lint settings
+  come from
+  [foundry-module-template](https://github.com/ryotai25/foundry-module-template).
+  A fix that is not about Backstage belongs there.
 
 To try it locally, link this folder into your Foundry data directory as
 `Data/modules/backstage` after building.
@@ -108,8 +113,8 @@ This needs the module that translates Foundry itself: see `.env.example`.
 
 Publish a GitHub Release whose tag is the version (`1.2.3` or `v1.2.3`). The
 release workflow stamps that version into `module.json`, builds, and attaches
-`module.json` and `backstage.zip`. No file needs editing beforehand. The
-manifest URL to install from is then
+`module.json` and `module.zip`. No file needs editing beforehand: the `0.0.0`
+in the repository is a placeholder. The manifest URL to install from is then
 `https://github.com/<owner>/<repo>/releases/latest/download/module.json`.
 
 The workflow then registers the release with Foundry's package list, if the

@@ -2,7 +2,7 @@
   "id": "backstage",
   "title": "Backstage",
   "description": "Keeps players out of a world while the GM prepares it. While Prep Mode is enabled, the Foundry server refuses players' logins. Disable it and they can log in again. Assistant GMs and above are not affected. The checkbox for Prep Mode is in the Players list and in Invitation Links.",
-  "version": "0.1.0",
+  "version": "0.0.0",
   "authors": [
     {
       "name": "Ryotai",
@@ -32,5 +32,11 @@
       "name": "日本語",
       "path": "lang/ja.json"
     }
-  ]
+  ],
+  "flags": {
+    "hotReload": {
+      "extensions": ["css", "json"],
+      "paths": ["lang", "styles"]
+    }
+  }
 }
