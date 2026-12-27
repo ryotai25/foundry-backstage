@@ -1,0 +1,13 @@
+{
+  "name": "foundry-backstage-e2e-tests",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "tsc -p tsconfig.json && eslint .",
+    "test": "foundryvtt-e2e test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@ryotai25/foundryvtt-e2e": "file:../../../foundryvtt-e2e"
+  }
+}
