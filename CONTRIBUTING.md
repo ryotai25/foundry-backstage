@@ -47,7 +47,7 @@ Foundry shows the English text for any string a language is missing.
 
 ## Building and checking
 
-Requires Node 24 (with [mise](https://mise.jdx.dev/), `mise install` picks it
+Requires Node 26 (with [mise](https://mise.jdx.dev/), `mise install` picks it
 up). Everything else is installed locally by `npm install`. Nothing is global.
 
 ```sh
