@@ -56,12 +56,20 @@ export async function startPrep(page: Page): Promise<void> {
   await expect(warning).not.toHaveText(UNFILLED);
   await dialog.locator('button[data-action="yes"]').click();
   await expectState(page, "prep");
-  // Until the state file is written the checkbox is disabled, and Backstage ignores a further switch.
+  // Until the switch is over the checkbox is disabled, and Backstage ignores a further one.
   await expect(checkboxIn(invitationRow(page))).toBeEnabled();
 }
 
 export async function expectState(page: Page, state: BackstageState): Promise<void> {
   await expect.poll(() => page.evaluate(() => game.settings.get("backstage", "state"))).toBe(state);
+}
+
+/** What Manage Modules saves. The module's code keeps running until the page is reloaded. */
+export async function setEnabled(gm: Page, enabled: boolean): Promise<void> {
+  await gm.evaluate(async (backstage) => {
+    const modules = game.settings.get("core", "moduleConfiguration");
+    await game.settings.set("core", "moduleConfiguration", { ...(typeof modules === "object" ? modules : {}), backstage });
+  }, enabled);
 }
 
 export interface UserState {

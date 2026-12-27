@@ -1,5 +1,3 @@
-import type { Page } from "@playwright/test";
-
 import {
   createUsers,
   expect,
@@ -7,17 +5,11 @@ import {
   openInvitationLinks,
   ROLE,
   servedState,
+  setEnabled,
   startPrep,
   test,
   userStates,
 } from "./backstage.ts";
-
-async function setEnabled(gm: Page, enabled: boolean): Promise<void> {
-  await gm.evaluate(async (backstage) => {
-    const modules = game.settings.get("core", "moduleConfiguration");
-    await game.settings.set("core", "moduleConfiguration", { ...(typeof modules === "object" ? modules : {}), backstage });
-  }, enabled);
-}
 
 test("disabling the module during prep lets everyone back in", async ({ foundry }) => {
   const gm = await foundry.join("Gamemaster");

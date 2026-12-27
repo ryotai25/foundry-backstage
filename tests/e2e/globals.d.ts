@@ -13,7 +13,10 @@ declare const game: {
   readonly user: TestUser | null;
   readonly users: {
     readonly contents: readonly TestUser[];
-    readonly documentClass: { create(data: Readonly<Record<string, unknown>>): Promise<unknown> };
+    readonly documentClass: {
+      create(data: Readonly<Record<string, unknown>>): Promise<unknown>;
+      updateDocuments(...args: unknown[]): Promise<unknown>;
+    };
     getName(name: string): TestUser | undefined;
   };
   readonly settings: {
