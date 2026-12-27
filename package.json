@@ -1,6 +1,6 @@
 {
   "name": "foundry-backstage",
-  "version": "0.1.0",
+  "version": "0.0.0",
   "private": true,
   "description": "Foundry VTT module: keep players out of the world, server-side, while the GM prepares.",
   "license": "MIT",
