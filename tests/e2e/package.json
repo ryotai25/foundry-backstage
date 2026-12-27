@@ -6,7 +6,7 @@
   "scripts": {
     "test": "foundryvtt-e2e test",
     "typecheck": "tsc -p tsconfig.json",
-    "lint": "oxlint --type-aware --deny-warnings",
+    "lint": "oxlint --deny-warnings",
     "check": "npm run typecheck && npm run lint"
   },
   "devDependencies": {

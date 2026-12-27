@@ -5,13 +5,13 @@
 #
 # Last, the release is registered with Foundry's package list. That step needs
 # the secret FOUNDRY_RELEASE_TOKEN and does nothing without it. A pre-release is
-# not registered. Run by hand, the workflow attaches nothing and only asks
-# Foundry about the given tag (a dry run unless told not to).
+# registered once it becomes a full release. Run by hand, the workflow attaches
+# nothing and only asks Foundry about the given tag (a dry run unless told not to).
 name: Release
 
 on:
   release:
-    types: [published]
+    types: [published, released]
   workflow_dispatch:
     inputs:
       tag:
@@ -31,6 +31,9 @@ permissions:
 jobs:
   package:
     name: Build and attach
+    # A full release sends both events: "released" is the one that also comes when
+    # a pre-release becomes a full release, so "published" is left to pre-releases.
+    if: github.event_name != 'release' || github.event.action == 'released' || github.event.release.prerelease
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

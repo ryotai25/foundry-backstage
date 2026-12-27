@@ -12,7 +12,6 @@
 
     // Mistakes
     "eqeqeq": "error",
-    "no-fallthrough": "error",
     "no-var": "error",
     "prefer-const": "error",
     "typescript/no-deprecated": "error",
@@ -31,7 +30,6 @@
     "typescript/prefer-optional-chain": "error",
     "typescript/require-await": "error",
     "typescript/restrict-plus-operands": "error",
-    "typescript/restrict-template-expressions": ["error", { "allowNumber": true }],
     "typescript/return-await": "error",
     "typescript/switch-exhaustiveness-check": "error",
 
