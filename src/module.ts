@@ -38,6 +38,9 @@ function sentence(key: string): string {
 /** True while a switch is running on this client. */
 let busy = false;
 
+/** True while this client is writing the state file. */
+let exporting = false;
+
 function currentState(): BackstageState {
   return parseState(game.settings.get(MODULE_ID, SETTING_STATE));
 }
@@ -48,6 +51,11 @@ function savedRoles(): SavedRoles {
 
 function snapshots(): UserSnapshot[] {
   return game.users.contents.map((user) => ({ id: user.id, role: user.role }));
+}
+
+/** Whether the world has the module enabled. Its code keeps running until the page is reloaded. */
+function isEnabled(modules: unknown = game.settings.get("core", "moduleConfiguration")): boolean {
+  return typeof modules === "object" && modules !== null && MODULE_ID in modules && modules[MODULE_ID] === true;
 }
 
 /** Switching writes roles and world settings; a GM who may not write settings gets no control. */
@@ -84,8 +92,20 @@ async function unlock(): Promise<void> {
   await game.settings.set(MODULE_ID, SETTING_SAVED, {});
 }
 
-/** Never fails the switch. */
-async function exportStateFile(state: BackstageState): Promise<void> {
+/** Follows the state until the two agree: a switch does not wait for the upload, so the next may come first. */
+async function exportStateFile(): Promise<void> {
+  if (exporting) return;
+  exporting = true;
+  let state: BackstageState;
+  do {
+    state = currentState();
+    await uploadStateFile(state);
+  } while (state !== currentState());
+  exporting = false;
+}
+
+/** Never throws. */
+async function uploadStateFile(state: BackstageState): Promise<void> {
   if (game.user?.can("FILES_UPLOAD") !== true) {
     console.warn(`${MODULE_ID} | Skipped ${STATE_FILE_NAME}: this user may not upload files.`);
     return;
@@ -124,8 +144,7 @@ async function readStateFile(): Promise<unknown> {
 /** A switch whose upload failed leaves the file behind. Write it again when a GM next opens the world. */
 async function repairStateFile(): Promise<void> {
   if (!maySwitch() || busy) return;
-  const state = currentState();
-  if (stateFileIsStale(await readStateFile(), state)) await exportStateFile(state);
+  if (stateFileIsStale(await readStateFile(), currentState())) await exportStateFile();
 }
 
 async function confirmPrep(): Promise<boolean> {
@@ -149,13 +168,13 @@ async function switchTo(target: BackstageState): Promise<void> {
   refresh();
   try {
     if (target === "prep") {
-      if (!(await confirmPrep())) return;
+      if (!(await confirmPrep()) || !isEnabled()) return;
       await lock();
     } else {
       await unlock();
     }
     await game.settings.set(MODULE_ID, SETTING_STATE, target);
-    await exportStateFile(target);
+    void exportStateFile();
   } catch (error) {
     console.error(`${MODULE_ID} | Switching to "${target}" failed:`, error);
     ui.notifications.error(`Backstage: ${error instanceof Error ? error.message : String(error)}`);
@@ -163,6 +182,8 @@ async function switchTo(target: BackstageState): Promise<void> {
     busy = false;
     refresh();
   }
+  // Disabled in the meantime, by this GM or another.
+  if (target === "prep" && !isEnabled()) await switchTo("open");
 }
 
 /* -------------------------------------------- */
@@ -292,9 +313,7 @@ Hooks.once("init", () => {
 /** Disabling the module would leave players locked out with nothing to let them back in: end prep first. */
 Hooks.on("updateSetting", (setting, _changes, _options, userId) => {
   if (setting.key !== "core.moduleConfiguration" || userId !== game.user?.id) return;
-  const modules: unknown = setting.value;
-  const enabled = typeof modules === "object" && modules !== null && MODULE_ID in modules && modules[MODULE_ID] === true;
-  if (!enabled) void switchTo("open");
+  if (!isEnabled(setting.value)) void switchTo("open");
 });
 
 Hooks.once("ready", () => void repairStateFile());
