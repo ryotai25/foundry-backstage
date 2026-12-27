@@ -13,14 +13,13 @@
     "typecheck": "tsc -p tsconfig.json",
     "test": "node --test \"tests/unit/**/*.test.ts\"",
     "test:e2e": "npm run build && npm --prefix tests/e2e test --",
-    "lint": "eslint .",
+    "lint": "oxlint --disable-nested-config --deny-warnings",
     "check": "npm run typecheck && npm run lint && npm test && npm run build"
   },
   "devDependencies": {
-    "@eslint/js": "^10.0.1",
     "@types/node": "^26.6.12",
-    "eslint": "^10.17.0",
-    "typescript": "^6.0.3",
-    "typescript-eslint": "^8.75.0"
+    "oxlint": "^1.99.0",
+    "oxlint-tsgolint": "^7.1.2000",
+    "typescript": "^7.1.2"
   }
 }

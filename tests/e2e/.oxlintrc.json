@@ -1,0 +1,11 @@
+{
+  "extends": ["../../.oxlintrc.json"],
+  "ignorePatterns": ["fixtures"],
+  "rules": {
+    // Types only: importing a value loads Playwright a second time, and then no test starts.
+    "no-restricted-imports": [
+      "error",
+      { "paths": [{ "name": "@playwright/test", "allowTypeImports": true }] }
+    ]
+  }
+}

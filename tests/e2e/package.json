@@ -1,10 +1,13 @@
 {
   "name": "foundry-backstage-e2e-tests",
   "private": true,
+  "description": "Tests of foundry-backstage on a real Foundry server.",
   "type": "module",
   "scripts": {
-    "check": "tsc -p tsconfig.json && eslint .",
-    "test": "foundryvtt-e2e test"
+    "test": "foundryvtt-e2e test",
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "oxlint --type-aware --deny-warnings",
+    "check": "npm run typecheck && npm run lint"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",

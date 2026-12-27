@@ -1,0 +1,53 @@
+{
+  "options": { "typeAware": true },
+  "plugins": ["typescript", "import", "unicorn", "node", "promise"],
+  "categories": { "correctness": "error", "suspicious": "error" },
+  "ignorePatterns": ["dist", "tests/e2e"],
+  "rules": {
+    // Foundry's own names start with an underscore, and its globals need casts.
+    "no-underscore-dangle": "off",
+    "typescript/no-unsafe-type-assertion": "off",
+    // Only a matter of where a helper is written.
+    "unicorn/consistent-function-scoping": "off",
+
+    // Mistakes
+    "eqeqeq": "error",
+    "no-fallthrough": "error",
+    "no-var": "error",
+    "prefer-const": "error",
+    "typescript/no-deprecated": "error",
+    "typescript/no-floating-promises": [
+      "error",
+      {
+        "allowForKnownSafeCalls": [
+          { "from": "package", "package": "node:test", "name": ["describe", "it"] }
+        ]
+      }
+    ],
+    "typescript/no-misused-promises": "error",
+    "typescript/no-unnecessary-condition": "error",
+    "typescript/only-throw-error": "error",
+    "typescript/prefer-nullish-coalescing": "error",
+    "typescript/prefer-optional-chain": "error",
+    "typescript/require-await": "error",
+    "typescript/restrict-plus-operands": "error",
+    "typescript/restrict-template-expressions": ["error", { "allowNumber": true }],
+    "typescript/return-await": "error",
+    "typescript/switch-exhaustiveness-check": "error",
+
+    // Keep the types honest
+    "typescript/ban-ts-comment": "error",
+    "typescript/no-explicit-any": "error",
+    "typescript/no-non-null-assertion": "error",
+    "typescript/no-unsafe-argument": "error",
+    "typescript/no-unsafe-assignment": "error",
+    "typescript/no-unsafe-call": "error",
+    "typescript/no-unsafe-member-access": "error",
+    "typescript/no-unsafe-return": "error",
+    "typescript/use-unknown-in-catch-callback-variable": "error",
+
+    // One way to write it
+    "typescript/consistent-type-imports": ["error", { "fixStyle": "inline-type-imports" }],
+    "typescript/explicit-function-return-type": "error"
+  }
+}
