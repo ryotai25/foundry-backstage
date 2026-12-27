@@ -3,4 +3,4 @@ dist/
 *.zip
 .DS_Store
 .env
-tests/live/shots/
+tests/e2e/test-results/
