@@ -11,6 +11,6 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",
-    "@ryotai25/foundryvtt-e2e": "file:../../../foundryvtt-e2e"
+    "@ryotai25/foundryvtt-e2e": "github:ryotai25/foundryvtt-e2e#v0.1.0"
   }
 }

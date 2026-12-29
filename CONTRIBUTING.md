@@ -73,11 +73,12 @@ To try it locally, link this folder into your Foundry data directory as
 
 ## End-to-end tests
 
-`tests/e2e/` runs on foundryvtt-e2e, which starts a real Foundry server on a
-throwaway world and drives it with Playwright. It is a package of its own, so
-nothing above needs it. The tool is not published yet: `tests/e2e/package.json`
-expects its repository in a folder next to this one, built with `npm run build`.
-Register a Foundry zip and a signed license with it once, as its README says.
+`tests/e2e/` runs on
+[foundryvtt-e2e](https://github.com/ryotai25/foundryvtt-e2e), which starts a
+real Foundry server on a throwaway world and drives it with Playwright. It is a
+package of its own, so nothing above needs it. `npm install` takes the tool from
+GitHub, at the tag in `tests/e2e/package.json`, and builds it. Register a
+Foundry zip and a signed license with it once, as its README says.
 
 ```sh
 npm --prefix tests/e2e install
@@ -88,8 +89,7 @@ It logs in several users with headless Chrome and checks what unit tests cannot:
 that the server answers a locked-out player with 401, that connected players are
 sent to the join screen, that an Assistant GM can switch, that prep outlasts a
 server restart, and that the controls render. It needs a licensed Foundry and
-Chrome, so it does not run in CI. Until the tool is published only the maintainer
-can run it, so a pull request does not need it.
+Chrome, so it does not run in CI, and a pull request does not need it.
 
 Arguments after `--` go to the tool and to Playwright:
 `npm run test:e2e -- --foundry 14.370 --grep restart` runs one test on that
